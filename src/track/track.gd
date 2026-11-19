@@ -23,6 +23,8 @@ const WALL_FRICTION := 0.08
 const DECK_THICK := 1.3
 const WORLD_LAYER := 1
 const TILE := 400.0
+const FLOOR_CELL := 500.0       ## the ground's collision is a grid of squares this big...
+const FLOOR_MARGIN := 5000.0    ## ...reaching this far out past the edge of the map
 const PILLAR_EVERY := 24.0
 
 ## Plaster, paint and concrete as Lagos wears them; 10..13 are towers.
@@ -58,6 +60,7 @@ var distances := PackedFloat32Array()   ## distance from the start/finish line
 var kerbs := PackedInt32Array()
 var lanes := PackedInt32Array()
 var sections: Array = []
+var floor_area := Rect2()       ## x/z extent of the ground's collision
 var bridges: Array = []
 var track_name := ""
 var attribution := ""
@@ -73,6 +76,7 @@ func _ready() -> void:
 	_build_walls()
 	_build_supports()
 	_build_start()
+	_build_floor()
 	if build_scenery:
 		_build_ground()
 		_build_side_roads()
@@ -494,14 +498,30 @@ func _build_ground() -> void:
 	smi.position = centre + Vector3(0.0, -0.05, 0.0)
 	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(smi)
-	var body := StaticBody3D.new()
-	body.name = "GroundBody"
-	body.collision_layer = WORLD_LAYER
-	body.collision_mask = 0
-	var cs := CollisionShape3D.new()
-	cs.shape = WorldBoundaryShape3D.new()
-	body.add_child(cs)
-	add_child(body)
+
+
+## The ground a car lands on off the track, land and lagoon alike: flat
+## squares at height 0 reaching FLOOR_MARGIN past the map, built with or
+## without the scenery. Not a WorldBoundaryShape3D: under Jolt that is only a
+## 2 km square (physics/jolt_physics_3d/limits/world_boundary_shape_size)
+## and most of the circuit lies outside it, so a car that went over the
+## barrier out there fell for ever. Squares rather than one huge face keep
+## the contact maths precise.
+func _build_floor() -> void:
+	var g: Dictionary = _data["ground"]
+	var x0 := floorf((float(g["min_x"]) - FLOOR_MARGIN) / FLOOR_CELL) * FLOOR_CELL
+	var z0 := floorf((float(g["min_z"]) - FLOOR_MARGIN) / FLOOR_CELL) * FLOOR_CELL
+	var across := ceili((float(g["max_x"]) + FLOOR_MARGIN - x0) / FLOOR_CELL)
+	var down := ceili((float(g["max_z"]) + FLOOR_MARGIN - z0) / FLOOR_CELL)
+	var md := MeshData.new()
+	for a in across:
+		for b in down:
+			var x := x0 + a * FLOOR_CELL
+			var z := z0 + b * FLOOR_CELL
+			md.quad(Vector3(x, 0.0, z), Vector3(x + FLOOR_CELL, 0.0, z),
+				Vector3(x + FLOOR_CELL, 0.0, z + FLOOR_CELL), Vector3(x, 0.0, z + FLOOR_CELL), Vector3.UP, Color.WHITE)
+	floor_area = Rect2(x0, z0, across * FLOOR_CELL, down * FLOOR_CELL)
+	_add_collision(md.faces(), "GroundBody")
 
 
 func _tile_key(x: float, z: float) -> Vector2i:

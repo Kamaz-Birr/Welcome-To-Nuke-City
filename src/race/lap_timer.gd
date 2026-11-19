@@ -17,11 +17,20 @@ var last_lap := -1.0
 var best_lap := -1.0
 var index := -1              ## nearest racing-line sample to the car
 var progress := 0.0          ## metres covered since the last crossing
+var _lost := false
+
+
+## The car was moved (reset onto the track): find it again from scratch, as
+## the usual search only looks near where it was.
+func find_car() -> void:
+	_lost = true
+
 
 func _physics_process(delta: float) -> void:
 	if track == null or car == null:
 		return
-	var i := track.nearest(car.global_position, index)
+	var i := track.nearest(car.global_position, -1 if _lost else index)
+	_lost = false
 	if index >= 0:
 		var moved := track.distance_between(index, i)
 		progress += moved

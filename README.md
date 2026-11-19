@@ -33,7 +33,7 @@ every time, set Project Settings > Display > Window > Size > Mode to Windowed.
 | S / ↓ | LT (or X) | brake; hold at a standstill to reverse |
 | A D / ← → | left stick | steer |
 | Space | B | handbrake |
-| R | Y | reset the car (on a circuit: back onto the road, facing the right way) |
+| R | Y | reset the car (on a circuit: back onto the road where you left it, facing the right way, even from the ground after going over a barrier) |
 | | right stick | look around |
 | C | right stick click | look back |
 | F1 | Back | tire telemetry |
@@ -85,7 +85,7 @@ blender/make_props.py        palm, shade tree and street lamp (assets/props/)
 tools/osm/                   OpenStreetMap download and track builder
 data/osm/                    the raw OSM download (Godot ignores this folder)
 data/tracks/lagos_island/    route.json (the chosen roads) and the built track files
-tests/                       headless handling, controller and circuit tests
+tests/                       headless handling, controller, circuit and off-track tests
 tools/                       one-off project setup scripts
 ```
 
@@ -163,8 +163,24 @@ ground, tips over or gets stuck. Run it after changing the track data or
 "F:\Programs_\Godot\Godot_4.7\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 120 res://tests/circuit_test.tscn
 ```
 
-The autopilot's lap is 4:03 (133 km/h average). It drives tidily, not
+The autopilot's lap is 3:56 (137 km/h average). It drives tidily, not
 quickly.
+
+The off-track test throws the car over the barrier at street level and off
+the top of the viaduct, both far from the middle of the map. It checks that
+the car lands on the ground and stays there, and that reset puts it back on
+the road where it left, facing round the lap. It also drops the car below the
+ground and past the far edge of it, where the circuit resets the car by
+itself, and checks that the lap timer finds the car again after a reset:
+
+```
+"F:\Programs_\Godot\Godot_4.7\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 120 res://tests/off_track_test.tscn
+```
+
+The ground's collision is a grid of flat squares reaching 5 km past the map,
+not a `WorldBoundaryShape3D`. Under Jolt a world boundary covers only a 2 km
+square (`physics/jolt_physics_3d/limits/world_boundary_shape_size`), and most
+of this circuit lies outside that.
 
 The controller test plugs in a fake Xbox 360 pad and checks deadzones,
 the steering curve, every button, switching between keyboard and pad,

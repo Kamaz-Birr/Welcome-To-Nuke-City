@@ -10,6 +10,7 @@ extends Node3D
 ##   --aerial=<metres>  a fixed camera that high over the circuit, looking down
 
 const GRID_BACK := 6.0     ## pole position: the car's centre this far behind the line
+const FALL_LIMIT := -30.0  ## a car this far below the ground has left the world: reset it
 
 @onready var track: Track = $Track
 @onready var car: Vehicle = $NukeHatch
@@ -37,6 +38,7 @@ func _ready() -> void:
 	camera.target = car
 	car.was_reset.connect(camera.snap)
 	car.reset_target = _back_on_track
+	car.was_reset.connect(timer.find_car)
 	gauges.vehicle = car
 	rumble.vehicle = car
 	timer.track = track
@@ -81,6 +83,14 @@ func _back_on_track(current: Transform3D) -> Transform3D:
 	var xf := track.transform_at(track.distances[i], lateral)
 	xf.origin.y += 0.6
 	return xf
+
+
+## The ground reaches kilometres past the map, but a car that still finds a
+## way out of the world (off the far edge, or through the floor) is put
+## back on the track rather than left to fall.
+func _physics_process(_delta: float) -> void:
+	if car.global_position.y < FALL_LIMIT:
+		car.reset()
 
 
 func _process(_delta: float) -> void:
