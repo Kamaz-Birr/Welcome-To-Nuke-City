@@ -42,7 +42,7 @@ BODY_HALF_WIDTH = 0.83
 BODY_BOTTOM = 0.36
 ARCH_RADIUS = 0.42
 
-CABIN_BASE_Z = 0.96
+CABIN_BASE_Z = 1.00     # just above the waist line, so the glass doesn't slice through the body's bevels
 CABIN_ROOF_Z = 1.43
 CABIN_HALF_WIDTH_BASE = 0.76
 CABIN_HALF_WIDTH_ROOF = 0.60
@@ -66,15 +66,15 @@ def srgb(hex_color):
 
 MATERIAL_SPECS = [
     # name,       base,      rough, metal, emission,  strength
-    ("Paint",     "#FFC300", 0.35, 0.0, None,      0.0),
-    ("Trim",      "#202024", 0.70, 0.0, None,      0.0),
-    ("Glass",     "#1B2B40", 0.10, 0.0, None,      0.0),
-    ("Tire",      "#1C1C1C", 0.90, 0.0, None,      0.0),
-    ("Rim",       "#D8D8DC", 0.30, 0.6, None,      0.0),
-    ("Chrome",    "#E8E8EE", 0.20, 0.9, None,      0.0),
-    ("Headlight", "#FFF6D8", 0.20, 0.0, "#FFF0C0", 2.0),
-    ("Taillight", "#E01818", 0.30, 0.0, "#FF2020", 1.5),
-    ("Decal",     "#F4F1E8", 0.60, 0.0, None,      0.0),
+    ("Paint",     "#F2B200", 0.30, 0.0, None,      0.0),   # Lagos taxi yellow; Godot adds clearcoat
+    ("Trim",      "#18181B", 0.55, 0.0, None,      0.0),   # textured black plastic
+    ("Glass",     "#0E141B", 0.03, 0.0, None,      0.0),
+    ("Tire",      "#151515", 0.92, 0.0, None,      0.0),
+    ("Rim",       "#C9CACE", 0.28, 0.85, None,     0.0),
+    ("Chrome",    "#E6E7EB", 0.08, 1.0, None,      0.0),
+    ("Headlight", "#FFF6D8", 0.10, 0.0, "#FFF0C0", 2.0),
+    ("Taillight", "#C01010", 0.15, 0.0, "#FF2020", 1.5),
+    ("Decal",     "#F4F1E8", 0.45, 0.0, None,      0.0),
 ]
 M = {spec[0]: i for i, spec in enumerate(MATERIAL_SPECS)}
 MATERIALS = []
@@ -242,7 +242,7 @@ def build_lower_body(bm):
 
 
 def build_cabin(bm):
-    profile = [(0.84, CABIN_BASE_Z), (-0.02, CABIN_ROOF_Z), (-1.46, CABIN_ROOF_Z), (-1.80, 0.98)]
+    profile = [(0.80, CABIN_BASE_Z), (-0.02, CABIN_ROOF_Z), (-1.46, CABIN_ROOF_Z), (-1.72, 1.04)]
     left, right, screen, roof, rear_glass, base = extrude_profile(bm, profile, cabin_half_width)
     tag((left, right, screen, rear_glass, base), M["Glass"])
     tag((roof,), M["Paint"])
@@ -252,14 +252,14 @@ def build_pillars(bm):
     w = 0.07
     hw = cabin_half_width
     for s in (-1, 1):
-        a_low = (s * hw(CABIN_BASE_Z), 0.84, CABIN_BASE_Z)
+        a_low = (s * hw(CABIN_BASE_Z), 0.80, CABIN_BASE_Z)
         a_top = (s * hw(CABIN_ROOF_Z), -0.02, CABIN_ROOF_Z)
         c_top = (s * hw(CABIN_ROOF_Z), -1.46, CABIN_ROOF_Z)
-        c_low = (s * hw(0.98), -1.80, 0.98)
+        c_low = (s * hw(1.04), -1.72, 1.04)
         beam(bm, a_low, a_top, w, M["Paint"])                       # A pillar
         beam(bm, a_top, c_top, w, M["Paint"])                       # roof rail
         beam(bm, c_top, c_low, w, M["Paint"])                       # C pillar
-        beam(bm, (s * hw(0.97), -0.62, 0.97),                       # B pillar
+        beam(bm, (s * hw(1.01), -0.62, 1.01),                       # B pillar
              (s * hw(CABIN_ROOF_Z), -0.62, CABIN_ROOF_Z), w, M["Paint"])
 
 
@@ -370,11 +370,14 @@ def merge(name, objects, force=None):
     for obj in objects:
         bpy.data.objects.remove(obj)
     me = new_mesh(name, bm)
+    # Smooth shading with the creases kept sharp: the bevels then carry clean,
+    # continuous reflections across the paint instead of faceting.
+    for poly in me.polygons:
+        poly.use_smooth = True
     try:
-        me.shade_flat()
+        me.set_sharp_from_angle(angle=math.radians(32))
     except AttributeError:
-        for poly in me.polygons:
-            poly.use_smooth = False
+        pass
     return me
 
 

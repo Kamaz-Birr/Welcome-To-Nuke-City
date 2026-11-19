@@ -17,21 +17,28 @@ const SIDE_ROAD_LIFT := 0.03
 const WALL_HEIGHT := 1.05
 const WALL_GAP := 0.25          ## barrier face this far outside the road edge
 const WALL_THICK := 0.45
+## Barriers are slippery, so a car that touches one slides along it rather
+## than gripping it. The car's body panels are slippery too (Vehicle).
+const WALL_FRICTION := 0.08
 const DECK_THICK := 1.3
 const WORLD_LAYER := 1
 const TILE := 400.0
 const PILLAR_EVERY := 24.0
 
+## Plaster, paint and concrete as Lagos wears them; 10..13 are towers.
 const BUILDING_COLOURS: Array[Color] = [
-	Color("ead9b8"), Color("d9be8e"), Color("c9785a"), Color("9fbcd6"), Color("a9d1b5"),
-	Color("e3a9a9"), Color("f0eee8"), Color("b8b5b0"), Color("d9a441"), Color("b9a6cc"),
-	Color("5f9ea8"), Color("9aa6b2"), Color("4e6e8c"), Color("dcdcdc"),
+	Color("dcd6c8"), Color("cdbf9f"), Color("b07f68"), Color("9fb0bd"), Color("a9b89f"),
+	Color("cfb1a6"), Color("e4e2dc"), Color("a3a09a"), Color("c49f5c"), Color("aaa3ae"),
+	Color("6d8389"), Color("8b939c"), Color("4f5f6e"), Color("c6c5c0"),
 ]
-const BAND_COLOURS: Array[Color] = [Color("ff2bd6"), Color("20f0ff"), Color("ffd000")]
-const SIDE_ROAD_COLOURS: Array[Color] = [Color("5b5e68"), Color("666872"), Color("70717a"), Color("807f80")]
-const RAIL_COLOUR := Color("736659")
-const CONCRETE := Color("d8d5ce")
-const DECK_COLOUR := Color("a9a59d")
+## Rusty and galvanised corrugated iron, and concrete.
+const ROOF_COLOURS: Array[Color] = [Color("7c5038"), Color("8a8d90"), Color("9b978f"), Color("5d4a3e"), Color("a7a39b")]
+const BAND_COLOURS: Array[Color] = [Color("b3121f"), Color("ececea")]
+const SIDE_ROAD_COLOURS: Array[Color] = [Color("3c3d41"), Color("424347"), Color("494a4d"), Color("58585b")]
+const RAIL_COLOUR := Color("625a52")
+const CONCRETE := Color("aeaba4")
+const DECK_COLOUR := Color("9e9a93")
+const SURFACE_SHADER := preload("res://src/track/surface.gdshader")
 
 const ROAD_SHADER := preload("res://src/track/road.gdshader")
 const BUILDING_SHADER := preload("res://src/track/building.gdshader")
@@ -256,9 +263,10 @@ class MeshData:
 		return out
 
 
-func _vertex_colour_material(roughness := 0.85) -> StandardMaterial3D:
-	var m := Toon.material(Color.WHITE, roughness)
-	m.vertex_color_use_as_albedo = true
+## Vertex-coloured concrete or asphalt with grain (surface.gdshader).
+func _vertex_colour_material(roughness := 0.85) -> ShaderMaterial:
+	var m := Look.grainy(SURFACE_SHADER)
+	m.set_shader_parameter("roughness", roughness)
 	return m
 
 
@@ -271,11 +279,16 @@ func _add_mesh(mesh: ArrayMesh, node_name: String, shadows := true) -> MeshInsta
 	return mi
 
 
-func _add_collision(faces: PackedVector3Array, node_name: String) -> void:
+func _add_collision(faces: PackedVector3Array, node_name: String, friction := 1.0) -> void:
 	var body := StaticBody3D.new()
 	body.name = node_name
 	body.collision_layer = WORLD_LAYER
 	body.collision_mask = 0
+	if friction != 1.0:
+		var pm := PhysicsMaterial.new()
+		pm.friction = friction
+		pm.bounce = 0.1
+		body.physics_material_override = pm
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	var cs := CollisionShape3D.new()
@@ -298,21 +311,23 @@ func _build_road() -> void:
 		var p := points[i]
 		var r := rights[i]
 		var hw := widths[i] * 0.5
+		# The surface runs on under the barriers, so a wheel next to the wall
+		# always has road beneath it (on a viaduct there is nothing else).
+		var reach := hw + WALL_GAP + WALL_THICK
 		var up := r.cross(tangents[i]).normalized()
 		if up.y < 0.0:
 			up = -up
 		var s := length if k == n else distances[i]
 		var kerb := Color(1.0 if kerbs[i] < 0 else 0.0, 1.0 if kerbs[i] > 0 else 0.0, 0.0, 1.0)
-		md.verts.append_array([p - r * hw, p + r * hw])
+		md.verts.append_array([p - r * reach, p + r * reach])
 		md.normals.append_array([up, up])
-		md.uvs.append_array([Vector2(-hw, s), Vector2(hw, s)])
+		md.uvs.append_array([Vector2(-reach, s), Vector2(reach, s)])
 		md.uv2s.append_array([Vector2(hw, lanes[i]), Vector2(hw, lanes[i])])
 		md.colors.append_array([kerb, kerb])
 	for k in n:
 		var a := 2 * k
 		md.indices.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3])
-	var mat := ShaderMaterial.new()
-	mat.shader = ROAD_SHADER
+	var mat := Look.grainy(ROAD_SHADER)
 	mat.set_shader_parameter("lap_length", length)
 	var mesh := ArrayMesh.new()
 	md.commit(mesh, mat)
@@ -350,7 +365,7 @@ func _build_walls() -> void:
 	var mesh := ArrayMesh.new()
 	md.commit(mesh, _vertex_colour_material())
 	_add_mesh(mesh, "Barriers")
-	_add_collision(col.faces(), "BarrierBody")
+	_add_collision(col.faces(), "BarrierBody", WALL_FRICTION)
 
 
 func _on_bridge(s: float) -> bool:
@@ -451,6 +466,9 @@ func _build_ground() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = GROUND_SHADER
 	mat.set_shader_parameter("ground_map", load(data_dir.path_join(g["image"])))
+	mat.set_shader_parameter("grain", Look.grain())
+	mat.set_shader_parameter("grain_normal", Look.grain_normal())
+	mat.set_shader_parameter("ripples", Look.ripples())
 	var plane := PlaneMesh.new()
 	plane.size = size
 	plane.material = mat
@@ -464,6 +482,9 @@ func _build_ground() -> void:
 	var sea_mat := ShaderMaterial.new()
 	sea_mat.shader = GROUND_SHADER
 	sea_mat.set_shader_parameter("all_water", true)
+	sea_mat.set_shader_parameter("grain", Look.grain())
+	sea_mat.set_shader_parameter("grain_normal", Look.grain_normal())
+	sea_mat.set_shader_parameter("ripples", Look.ripples())
 	var sea := PlaneMesh.new()
 	sea.size = Vector2(40000, 40000)
 	sea.material = sea_mat
@@ -496,36 +517,38 @@ func _tile(tiles: Dictionary, x: float, z: float, uv2 := false) -> MeshData:
 	return tiles[key]
 
 
-## A ribbon along a polyline of [x, y, z] triples, flat across its width.
-func _ribbon(md: MeshData, p: Array, half_width: float, colour: Color, lift: float, supports: MeshData) -> void:
-	var count := p.size() / 3
+## A ribbon along a polyline of [x, y, z, left, right] points: position, then
+## how far the road reaches each side of it. The track builder narrows a road
+## where it would otherwise cut into the circuit, so the two sides can differ.
+## Raised stretches get a deck edge and underside; pillars come separately.
+func _ribbon(md: MeshData, p: Array, colour: Color, lift: float, supports: MeshData) -> void:
+	var count := p.size() / 5
 	var pts := PackedVector3Array()
 	pts.resize(count)
 	for k in count:
-		var y: float = p[k * 3 + 1]
-		pts[k] = Vector3(p[k * 3], (y if y > 0.05 else 0.0) + lift, p[k * 3 + 2])
-	var side := PackedVector3Array()
-	side.resize(count)
+		var y: float = p[k * 5 + 1]
+		pts[k] = Vector3(p[k * 5], (y if y > 0.05 else 0.0) + lift, p[k * 5 + 2])
+	var left := PackedVector3Array()
+	var right := PackedVector3Array()
+	left.resize(count)
+	right.resize(count)
 	for k in count:
 		var a := pts[maxi(k - 1, 0)]
 		var b := pts[mini(k + 1, count - 1)]
-		var t := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
-		side[k] = t.cross(Vector3.UP).normalized() * half_width
-	var since_pillar := 0.0
+		var across := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized().cross(Vector3.UP).normalized()
+		left[k] = pts[k] - across * float(p[k * 5 + 3])
+		right[k] = pts[k] + across * float(p[k * 5 + 4])
 	for k in count - 1:
 		var a := pts[k]
 		var b := pts[k + 1]
-		md.quad(a - side[k], b - side[k + 1], b + side[k + 1], a + side[k], Vector3.UP, colour)
-		var high := minf(a.y, b.y) > 1.2
-		if high:
+		md.quad(left[k], left[k + 1], right[k + 1], right[k], Vector3.UP, colour)
+		if minf(a.y, b.y) > 1.2:
 			var drop := Vector3(0.0, -1.0, 0.0)
-			supports.quad(a - side[k], a - side[k] + drop, b - side[k + 1] + drop, b - side[k + 1], -side[k].normalized(), DECK_COLOUR)
-			supports.quad(a + side[k], b + side[k + 1], b + side[k + 1] + drop, a + side[k] + drop, side[k].normalized(), DECK_COLOUR)
-			supports.quad(a - side[k] + drop, a + side[k] + drop, b + side[k + 1] + drop, b - side[k + 1] + drop, Vector3.DOWN, DECK_COLOUR.darkened(0.25))
-			since_pillar += a.distance_to(b)
-			if since_pillar > 30.0 and a.y > 3.0:
-				since_pillar = 0.0
-				supports.box(Vector3(a.x, -0.5, a.z), Vector3(1.3, a.y - 0.5, 1.3), atan2(side[k].x, side[k].z), DECK_COLOUR)
+			var out_l := (left[k] - a).normalized()
+			var out_r := (right[k] - a).normalized()
+			supports.quad(left[k], left[k] + drop, left[k + 1] + drop, left[k + 1], out_l, DECK_COLOUR)
+			supports.quad(right[k], right[k + 1], right[k + 1] + drop, right[k] + drop, out_r, DECK_COLOUR)
+			supports.quad(left[k] + drop, right[k] + drop, right[k + 1] + drop, left[k + 1] + drop, Vector3.DOWN, DECK_COLOUR.darkened(0.25))
 
 
 func _build_side_roads() -> void:
@@ -534,13 +557,15 @@ func _build_side_roads() -> void:
 	for r: Dictionary in _scenery["roads"]:
 		var p: Array = r["p"]
 		var kind: int = r["k"]
-		var md := _tile(tiles, p[0], p[2])
-		var sup := _tile(support_tiles, p[0], p[2])
 		var lift := SIDE_ROAD_LIFT - kind * 0.004
-		_ribbon(md, p, float(r["w"]) * 0.5, SIDE_ROAD_COLOURS[mini(kind, 3)], lift, sup)
+		_ribbon(_tile(tiles, p[0], p[2]), p, SIDE_ROAD_COLOURS[mini(kind, 3)], lift, _tile(support_tiles, p[0], p[2]))
 	for r: Dictionary in _scenery["rail"]:
 		var p: Array = r["p"]
-		_ribbon(_tile(tiles, p[0], p[2]), p, float(r["w"]) * 0.5, RAIL_COLOUR, 0.06, _tile(support_tiles, p[0], p[2]))
+		_ribbon(_tile(tiles, p[0], p[2]), p, RAIL_COLOUR, 0.06, _tile(support_tiles, p[0], p[2]))
+	# pillars, placed by the track builder clear of the circuit
+	for pl: Array in _scenery["pillars"]:
+		var top: float = pl[2]
+		_tile(support_tiles, pl[0], pl[1]).box(Vector3(pl[0], -0.5, pl[1]), Vector3(1.3, top + 0.5, 1.3), 0.0, DECK_COLOUR)
 	var road_mat := _vertex_colour_material(0.95)
 	var sup_mat := _vertex_colour_material()
 	for key in tiles:
@@ -592,7 +617,8 @@ func _build_buildings() -> void:
 				Vector2(run, -0.4), Vector2(run + el, -0.4), Vector2(run + el, h), Vector2(run, h))
 			run += el
 		var tris := Geometry2D.triangulate_polygon(poly)
-		var roof := Color(colour.darkened(0.18), 0.0)
+		var roof_pick := int(absf(p[0] * 7.31 + p[1] * 3.17)) % ROOF_COLOURS.size()
+		var roof := Color(ROOF_COLOURS[2 if int(b["c"]) >= 10 else roof_pick], 0.0)
 		var base := md.verts.size()
 		for k in count:
 			md.verts.append(Vector3(poly[k].x, h, poly[k].y))
@@ -613,8 +639,7 @@ func _build_buildings() -> void:
 		var tall := 1.0 if int(b["c"]) >= 10 else 0.0
 		for k in range(first, md.uv2s.size()):
 			md.uv2s[k] = Vector2(tall, h)
-	var mat := ShaderMaterial.new()
-	mat.shader = BUILDING_SHADER
+	var mat := Look.grainy(BUILDING_SHADER)
 	for key in tiles:
 		var mesh := ArrayMesh.new()
 		(tiles[key] as MeshData).commit(mesh, mat)
@@ -629,11 +654,6 @@ func _prop_mesh(path: String) -> Mesh:
 		var src := mesh.surface_get_material(i) as StandardMaterial3D
 		if src:
 			var m := src.duplicate() as StandardMaterial3D
-			m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-			m.specular_mode = BaseMaterial3D.SPECULAR_TOON
-			m.rim_enabled = true
-			m.rim = 0.15
-			m.rim_tint = 0.6
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED   # palm fronds are single sheets
 			mesh.surface_set_material(i, m)
 	scene.free()

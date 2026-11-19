@@ -1,7 +1,6 @@
 // Testbed ground: red laterite earth in a big checker (so speed reads from the
 // chase camera), a painted straight running away from the spawn, and a skidpad.
 shader_type spatial;
-render_mode diffuse_toon, specular_toon;
 
 uniform vec3 earth : source_color = vec3(0.66, 0.44, 0.31);
 uniform vec3 earth_alt : source_color = vec3(0.61, 0.40, 0.28);

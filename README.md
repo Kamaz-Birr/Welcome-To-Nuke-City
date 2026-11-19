@@ -1,7 +1,7 @@
 # Welcome to Nuke City
 
 A car racing game: Gran Turismo (PSX) handling and structure, a smattering of
-WipEout attitude, cartoon looks on top of honest physics. Tracks come from
+WipEout attitude, a clean realistic look on top of honest physics. Tracks come from
 real Nigerian roads. Godot 4.7.2, desktop first.
 
 **Where it is now:** one car, the *Nuke Hatch*, generated in Blender, and
@@ -21,8 +21,10 @@ opens at the largest standard 16:9 size that fits, which is 2560×1440 on a
 4K screen. If you move or resize it, it comes back where you left it. The layout is designed at
 1280×720 and scaled up, so the HUD keeps its proportions and stays sharp
 at any resolution. The 3D view renders at the full native resolution. At
-4K on a TITAN RTX the testbed takes about 3.3 ms of GPU time per frame
-(275 fps with vsync off), so it holds a solid 60 Hz. To start in a window
+4K on a TITAN RTX, driving the Lagos Island circuit takes about 10.4 ms of
+GPU time per frame (94 fps with vsync off), so it holds a solid 60 Hz. A
+weaker GPU will want the screen-space effects and shadow size turned down
+(see below). To start in a window
 every time, set Project Settings > Display > Window > Size > Mode to Windowed.
 
 | Keyboard | Xbox 360 pad | |
@@ -73,7 +75,7 @@ src/vehicle/                 tire model, wheel, vehicle (suspension, engine, gea
 src/app/                     fullscreen / window switching (ScreenMode autoload)
 src/camera/                  chase camera
 src/input/                   pad tracking and rumble (Gamepad autoload), input shaping
-src/fx/                      toon materials and the screen-space outline pass
+src/fx/                      materials: the car's finishes by name, shared surface grain (Look)
 src/ui/                      tachometer and telemetry
 src/world/                   the testbed, and the circuit scene's script
 src/track/                   builds a circuit from track data: road, barriers, bridges, city
@@ -103,10 +105,19 @@ downforce and rolling resistance. Jolt runs it at 120 Hz.
 
 ### Looks in one paragraph
 
-Flat-shaded low-poly models, toon (stepped) diffuse and specular, and ink
-outlines from a full-screen pass on the camera (`src/fx/outline.gdshader`)
-that finds silhouettes and creases from depth and normals. Any opaque object
-gets outlines without needing its own outline geometry.
+Physically based materials under a physical sky (a clear, slightly hazy
+Lagos afternoon, `scenes/environments/day.tres`), with ACES tonemapping,
+screen-space ambient occlusion, indirect light and reflections, aerial-
+perspective fog, and an 8192 px four-cascade sun shadow. Models are low-poly
+but smooth-shaded with sharp creases, so the car's clear-coated paint
+carries clean reflections. `Look.apply_car` gives the imported car its
+paint, glass, chrome and rubber by material name. Generated geometry
+(road, barriers, bridges, buildings, ground) gets its detail from shaders:
+asphalt grain and rubbered-in wheel tracks, windows with sky in the glass
+and the occasional drawn blind, weathering on the walls, and a murky lagoon
+with drifting ripples. Noise textures made at load time supply the grain.
+The costly settings live in Project Settings > Rendering (shadow size, SSAO
+and SSIL quality, MSAA plus SMAA) and in the environment (SSR, SSIL).
 
 ## Rebuild the car
 
@@ -245,10 +256,13 @@ include `*.json` in its non-resource export filter.
 
 Google's terms don't allow extracting map geometry or 3D tiles into another
 product, so tracks are built from OpenStreetMap (ODbL: free to use with
-attribution, "© OpenStreetMap contributors"; the HUD shows the credit).
+attribution, "© OpenStreetMap contributors"). The credit, with the
+openstreetmap.org/copyright link, shows as a card for a few seconds when a
+circuit loads, as OSM's guidelines allow for games. A credits screen should
+carry it too once the game has menus.
 Copernicus or SRTM elevation can be added for hillier places; Lagos Island
 doesn't need it. Cesium was considered and set aside for now. Its useful
 layers are either the same OSM buildings, or Google's photoreal tiles,
-which bring Google's terms back and clash with the cartoon look. It also
+which bring Google's terms back. It also
 has no official Godot plugin. A drivable road needs OSM centre lines
 either way. Google Street View stays useful as visual reference.

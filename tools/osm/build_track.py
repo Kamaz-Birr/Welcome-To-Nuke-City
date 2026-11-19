@@ -271,9 +271,43 @@ def near_track(x, z, margin):
     return False
 
 
+# Other roads and rail must not cut into the circuit. Where one would (a slip
+# road merging, a parallel carriageway, a junction, a flyover too low over the
+# track), its edge is pulled back to the circuit's barrier, or the piece is
+# dropped where it lies on the circuit itself. Pillars that would stand on the
+# circuit or pierce its deck are left out.
+BARRIER_REACH = 0.25 + 0.45      # barrier gap + thickness, past the road edge (see track.gd)
+HEADROOM = 4.8                   # a deck lower than this over the circuit is in the way
+PILLAR_EVERY = 30.0
+PILLAR_HALF = 0.65
+
+
+def track_sample(x, z):
+    """Nearest racing-line sample to (x, z): (index, distance)."""
+    best_i, best_d = -1, 1e18
+    cx, cz = int(x // CELL), int(z // CELL)
+    for gx in (cx - 1, cx, cx + 1):
+        for gz in (cz - 1, cz, cz + 1):
+            for i in grid.get((gx, gz), ()):
+                d = (X[i] - x) ** 2 + (Z[i] - z) ** 2
+                if d < best_d:
+                    best_i, best_d = i, d
+    return best_i, math.sqrt(best_d)
+
+
+def clashes(x, y, z, margin=0.0):
+    """True if a point at height y over (x, z) is inside the circuit's road and
+    barriers (plus margin) at a height that would get in its way."""
+    i, d = track_sample(x, z)
+    if i < 0 or d > width[i] * 0.5 + BARRIER_REACH + margin:
+        return False
+    return Y[i] - 1.5 < y < Y[i] + HEADROOM
+
+
 route_ways = set(rway)
-roads_out, rail_out = [], []
+roads_out, rail_out, pillars_out = [], [], []
 ROAD_KIND = {"motorway": 0, "trunk": 0, "primary": 1, "secondary": 1, "tertiary": 2, "service": 3}
+trimmed = dropped_pts = skipped_pillars = 0
 for wid, e in ways.items():
     t = e["tags"]
     hw, rw = t.get("highway"), t.get("railway")
@@ -291,25 +325,66 @@ for wid, e in ways.items():
         for j in range(1, k + 1):
             f = j / k
             dense_pts.append(tuple(a[q] + (b[q] - a[q]) * f for q in range(3)))
-    if hw:
-        w = road_width(t)
-        # drop the stretches the circuit itself runs along
-        keep = [not (wid in route_ways and near_track(p[0], p[2], 1.0)) for p in dense_pts]
-        runs, cur = [], []
-        for p, k in zip(dense_pts, keep):
-            if k:
-                cur.append(p)
-            elif cur:
+    half = (road_width(t) if hw else (3.2 if rw != "disused" else 2.6)) * 0.5
+    n = len(dense_pts)
+    runs, cur = [], []
+    for k, (x, y, z) in enumerate(dense_pts):
+        a = dense_pts[max(k - 1, 0)]
+        b = dense_pts[min(k + 1, n - 1)]
+        tx, tz = b[0] - a[0], b[2] - a[2]
+        tl = math.hypot(tx, tz) or 1.0
+        sx, sz = -tz / tl, tx / tl                     # unit vector across the road
+        if clashes(x, y, z) or (hw and wid in route_ways and track_sample(x, z)[1] < 2.0):
+            dropped_pts += 1
+            if cur:
                 runs.append(cur); cur = []
-        if cur:
-            runs.append(cur)
-        for r in runs:
-            if len(r) >= 2:
-                roads_out.append({"w": round(w, 1), "k": ROAD_KIND.get(hw.replace("_link", ""), 2),
-                                  "p": [round(c, 1) for q in r for c in q]})
-    else:
-        rail_out.append({"w": 3.2 if rw != "disused" else 2.6, "k": 9,
-                         "p": [round(c, 1) for q in dense_pts for c in q]})
+            continue
+        edges = []
+        for sign in (-1.0, 1.0):
+            reach = half
+            if clashes(x + sx * sign * reach, y, z + sz * sign * reach):
+                lo, hi = 0.0, reach                    # pull this edge back to the barrier
+                for _ in range(8):
+                    mid = (lo + hi) / 2
+                    if clashes(x + sx * sign * mid, y, z + sz * sign * mid):
+                        hi = mid
+                    else:
+                        lo = mid
+                reach = lo
+                trimmed += 1
+            edges.append(reach)
+        if edges[0] + edges[1] < 1.0:
+            dropped_pts += 1
+            if cur:
+                runs.append(cur); cur = []
+            continue
+        cur.append((x, y, z, edges[0], edges[1]))
+    if cur:
+        runs.append(cur)
+    for r in runs:
+        if len(r) < 2:
+            continue
+        flat = [round(c, 2) for q in r for c in q]
+        if hw:
+            roads_out.append({"k": ROAD_KIND.get(hw.replace("_link", ""), 2), "p": flat})
+        else:
+            rail_out.append({"k": 9, "p": flat})
+        # pillars under the raised parts, never on the circuit
+        since = 0.0
+        for a, b in zip(r, r[1:]):
+            if min(a[1], b[1]) <= 1.2:
+                continue
+            since += math.dist((a[0], a[2]), (b[0], b[2]))
+            if since > PILLAR_EVERY and a[1] > 3.0:
+                since = 0.0
+                top = a[1] - 1.0
+                i, d = track_sample(a[0], a[2])
+                if i >= 0 and d < width[i] * 0.5 + BARRIER_REACH + PILLAR_HALF + 0.3 and top > Y[i] - 1.3:
+                    skipped_pillars += 1
+                    continue
+                pillars_out.append([round(a[0], 2), round(a[2], 2), round(top, 2)])
+print(f"other roads kept clear of the circuit: {trimmed} edges pulled back, {dropped_pts} points dropped, "
+      f"{skipped_pillars} pillars left out, {len(pillars_out)} pillars placed")
 
 # buildings
 PALETTE_LOW = 10    # colour indices 0..9 are everyday buildings, 10..13 towers
@@ -417,12 +492,12 @@ def to_px(p):
     return ((p[0] - sw[0]) / mpp, (ne[1] - p[1]) / mpp)
 
 
-LAND = (214, 196, 168)
+LAND = (134, 125, 112)                 # dusty urban ground
 COLOURS = {
-    "water": (63, 167, 181), "grass": (126, 186, 98), "park": (112, 178, 86), "pitch": (92, 176, 84),
-    "wood": (78, 140, 70), "wetland": (120, 150, 92), "sand": (232, 214, 160), "industrial": (190, 184, 174),
-    "commercial": (222, 200, 186), "military": (160, 168, 120), "cemetery": (128, 160, 110), "parking": (150, 150, 156),
-    "pier": (176, 168, 156), "rail": (176, 160, 140),
+    "water": (40, 70, 68), "grass": (92, 118, 64), "park": (84, 114, 58), "pitch": (78, 122, 56),
+    "wood": (60, 88, 48), "wetland": (88, 98, 66), "sand": (196, 182, 146), "industrial": (138, 134, 128),
+    "commercial": (152, 144, 134), "military": (112, 116, 90), "cemetery": (96, 110, 78), "parking": (88, 88, 90),
+    "pier": (128, 120, 108), "rail": (112, 102, 90),
 }
 img = Image.new("RGBA", (GW, GH), LAND + (255,))
 dr = ImageDraw.Draw(img)
@@ -536,8 +611,8 @@ for i in range(0, N, int(26 / STEP)):
 road_grid = defaultdict(list)
 for r in roads_out:
     p = r["p"]
-    for j in range(0, len(p), 3):
-        road_grid[(int(p[j] // CELL), int(p[j + 2] // CELL))].append((p[j], p[j + 2], r["w"]))
+    for j in range(0, len(p), 5):
+        road_grid[(int(p[j] // CELL), int(p[j + 2] // CELL))].append((p[j], p[j + 2], 2.0 * max(p[j + 3], p[j + 4])))
 
 
 def on_road(x, z):
@@ -579,7 +654,7 @@ track = {
 }
 json.dump(track, open(f"{OUT_DIR}/track.json", "w"), separators=(",", ":"))
 json.dump({"attribution": track["attribution"], "buildings": buildings_out, "roads": roads_out, "rail": rail_out,
-           "trees": trees}, open(f"{OUT_DIR}/scenery.json", "w"), separators=(",", ":"))
+           "pillars": pillars_out, "trees": trees}, open(f"{OUT_DIR}/scenery.json", "w"), separators=(",", ":"))
 import os
 for f in ("track.json", "scenery.json", "ground.png"):
     print(f"  {f}: {os.path.getsize(f'{OUT_DIR}/{f}') / 1e6:.2f} MB")

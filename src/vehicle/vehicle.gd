@@ -120,6 +120,13 @@ func _ready() -> void:
 	if tire == null:
 		tire = TireModel.new()
 	tire.prepare()
+	if physics_material_override == null:
+		# Body panels on concrete: a car that touches a wall scrapes along it
+		# instead of sticking. The tyres don't use this; they're raycasts.
+		var panels := PhysicsMaterial.new()
+		panels.friction = 0.25
+		panels.bounce = 0.05
+		physics_material_override = panels
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = centre_of_mass
 	inertia = body_inertia

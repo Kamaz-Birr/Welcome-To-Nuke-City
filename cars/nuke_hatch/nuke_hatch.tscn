@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://src/vehicle/vehicle.gd" id="1_vehicle"]
 [ext_resource type="Script" path="res://src/vehicle/tire_model.gd" id="2_tire"]
 [ext_resource type="PackedScene" path="res://assets/cars/nuke_hatch/nuke_hatch.glb" id="3_model"]
-[ext_resource type="Script" path="res://src/fx/toon_model.gd" id="4_toon"]
+[ext_resource type="Script" path="res://src/fx/car_model.gd" id="4_look"]
 
 [sub_resource type="Resource" id="Resource_tire"]
 script = ExtResource("2_tire")
@@ -22,7 +22,7 @@ script = ExtResource("1_vehicle")
 tire = SubResource("Resource_tire")
 
 [node name="Model" parent="." instance=ExtResource("3_model")]
-script = ExtResource("4_toon")
+script = ExtResource("4_look")
 
 [node name="LowerBody" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.68, -0.05)

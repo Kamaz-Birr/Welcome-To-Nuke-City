@@ -28,6 +28,7 @@ def srgb(h):
 def material(name, hexcol, rough=0.8, emit=None, strength=2.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
+    m.diffuse_color = srgb(hexcol)          # what the Workbench preview shows
     p = m.node_tree.nodes["Principled BSDF"]
     p.inputs["Base Color"].default_value = srgb(hexcol)
     p.inputs["Roughness"].default_value = rough
@@ -48,7 +49,11 @@ def obj_from_bm(name, bm, mats):
     for m in mats:
         me.materials.append(m)
     for poly in me.polygons:
-        poly.use_smooth = False
+        poly.use_smooth = True
+    try:
+        me.set_sharp_from_angle(angle=math.radians(40))   # round trunks and canopies, crisp creases
+    except AttributeError:
+        pass
     ob = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(ob)
     return ob
@@ -81,7 +86,7 @@ def make_palm():
     reset()
     trunk_m = material("PalmTrunk", "#8A6A4A")
     band_m = material("PalmBand", "#6E5138")
-    leaf_m = material("PalmLeaf", "#3E9B3A")
+    leaf_m = material("PalmLeaf", "#4E7F34")
     nut_m = material("Coconut", "#7A5A2A")
     bm = bmesh.new()
     # a gently leaning, curved trunk in banded segments
@@ -131,8 +136,8 @@ def make_palm():
 def make_shade_tree():
     reset()
     bark = material("Bark", "#6B4E36")
-    leaf_a = material("Canopy", "#4C9A3C")
-    leaf_b = material("CanopyLight", "#67B24A")
+    leaf_a = material("Canopy", "#466F35")
+    leaf_b = material("CanopyLight", "#5A8540")
     bm = bmesh.new()
     add_cyl(bm, 0.32, 0.22, 3.0, 7, 0, Matrix())
     for (x, y, z, r, m) in ((0, 0, 4.4, 2.3, 1), (1.2, 0.4, 3.9, 1.6, 2), (-1.1, -0.5, 4.0, 1.7, 2),

@@ -197,7 +197,7 @@ func _build_city() -> void:
 			var band := BoxMesh.new()
 			band.size = Vector3(size.x + 0.4, 1.2, size.z + 0.4)
 			neon.mesh = band
-			neon.material_override = Toon.emissive(NEON[rng.randi() % NEON.size()], 3.0)
+			neon.material_override = Look.emissive(NEON[rng.randi() % NEON.size()], 3.0)
 			neon.position = pos + Vector3(0.0, size.y * 0.5 - 2.5, 0.0)
 			add_child(neon)
 		placed += 1
@@ -228,5 +228,5 @@ func _block(size: Vector3, pos: Vector3, colour: Color, solid := true) -> Node3D
 
 func _mat(colour: Color) -> StandardMaterial3D:
 	if not _materials.has(colour):
-		_materials[colour] = Toon.material(colour)
+		_materials[colour] = Look.material(colour)
 	return _materials[colour]

@@ -107,10 +107,53 @@ func _run() -> void:
 	if stuck_at != "":
 		_info("  stopped at", stuck_at)
 
+	pilot.queue_free()
+	await get_tree().physics_frame
+	car.player_controlled = false
+	_section("Barriers: a car that hits one slides along it")
+	for place: Array in [[500.0, "street level"], [2000.0, "on the viaduct"]]:
+		var glance := await _into_wall(track, car, place[0], 15.0, 25.0, 0.6, 0.0, 3.0)
+		_check("glancing hit at 90 km/h, %s: lowest speed after" % place[1], glance.x, 15.0, 30.0, "m/s")
+		_check("  ...and most it tilted", glance.y, 0.0, 10.0, "°")
+		var ride := await _into_wall(track, car, place[0], 6.0, 19.0, 1.0, 0.35, 4.0)
+		_check("steering into the wall, %s: lowest speed" % place[1], ride.x, 10.0, 30.0, "m/s")
+		_check("  ...and most it tilted", ride.y, 0.0, 10.0, "°")
+
 	for line in lines:
 		print(line)
 	print("\n%s: %d failure(s)" % ["FAILED" if failures else "PASSED", failures])
 	get_tree().quit(1 if failures else 0)
+
+
+## Points the car at the right-hand barrier and drives on. Returns the lowest
+## speed once it has hit (x) and the most it tilted (y).
+func _into_wall(track: Track, car: Vehicle, s: float, angle: float, speed: float, throttle: float,
+		steer: float, seconds: float) -> Vector2:
+	var i := track.wrap_index(roundi(s / track.step))
+	var xf := track.transform_at(s, track.widths[i] * 0.5 - 3.0)
+	xf.basis = xf.basis.rotated(Vector3.UP, -deg_to_rad(angle))
+	xf.origin.y += 0.05
+	car.global_transform = xf
+	car.reset_physics_interpolation()
+	await get_tree().physics_frame
+	car.linear_velocity = -xf.basis.z * speed
+	car.angular_velocity = Vector3.ZERO
+	for w in car.wheels:
+		w.omega = speed / w.radius
+	car.gear = 3
+	var t := 0.0
+	var lowest := INF
+	var tilt := 0.0
+	while t < seconds:
+		car.throttle_input = throttle
+		car.steer_input = steer
+		car.brake_input = 0.0
+		await get_tree().physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+		if t > 0.5:
+			lowest = minf(lowest, car.linear_velocity.length())
+		tilt = maxf(tilt, rad_to_deg(acos(clampf(car.global_basis.y.dot(Vector3.UP), -1.0, 1.0))))
+	return Vector2(lowest, tilt)
 
 
 func _check(label: String, value: float, lo: float, hi: float, unit := "") -> void:
