@@ -5,7 +5,8 @@ WipEout attitude, a clean realistic look on top of honest physics. Tracks come f
 real Nigerian roads. Godot 4.7.2, desktop first.
 
 **Where it is now:** one car, the *Nuke Hatch*, generated in Blender, and
-one circuit: **Lagos Island**, 8.97 km of real roads built from
+one circuit: **Lagos Island**, 16.4 km of real streets threaded through a
+57 km network of Lagos Island and Ikoyi roads, all built from
 OpenStreetMap, with the city around it. The flat tuning ground is still
 there for handling work.
 
@@ -78,13 +79,13 @@ src/input/                   pad tracking and rumble (Gamepad autoload), input s
 src/fx/                      materials: the car's finishes by name, shared surface grain (Look)
 src/ui/                      tachometer and telemetry
 src/world/                   the testbed, and the circuit scene's script
-src/track/                   builds a circuit from track data: road, barriers, bridges, city
+src/track/                   builds a circuit from track data: road, barriers, barricades, arrow boards, side roads, city
 src/race/                    lap timer, and the autopilot the lap test and --demo use
 scenes/tracks/               the circuits
-blender/make_props.py        palm, shade tree and street lamp (assets/props/)
-tools/osm/                   OpenStreetMap download and track builder
+blender/make_props.py        palm and shade tree (assets/props/; its street lamp is no longer placed)
+tools/osm/                   OpenStreetMap download, road tracer, circuit picker, track builder
 data/osm/                    the raw OSM download (Godot ignores this folder)
-data/tracks/lagos_island/    route.json (the chosen roads) and the built track files
+data/tracks/lagos_island/    network.json (the painted roads), route.json (the circuit) and the built track files
 tests/                       headless handling, controller, circuit and off-track tests
 tools/                       one-off project setup scripts
 ```
@@ -163,15 +164,19 @@ ground, tips over or gets stuck. Run it after changing the track data or
 "F:\Programs_\Godot\Godot_4.7\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 120 res://tests/circuit_test.tscn
 ```
 
-The autopilot's lap is 3:56 (137 km/h average). It drives tidily, not
-quickly.
+The autopilot's lap is about 10:00 (98 km/h average). It drives tidily, not
+quickly, and touches a barrier now and then in the single-lane streets,
+which are 5 m wide. The lap takes a few minutes to run, so it is worth
+running in the background.
 
 The off-track test throws the car over the barrier at street level and off
-the top of the viaduct, both far from the middle of the map. It checks that
+the top of a viaduct, both far from the middle of the map. It checks that
 the car lands on the ground and stays there, and that reset puts it back on
 the road where it left, facing round the lap. It also drops the car below the
 ground and past the far edge of it, where the circuit resets the car by
-itself, and checks that the lap timer finds the car again after a reset:
+itself, and checks that the lap timer finds the car again after a reset.
+Last, it drives into a breakable barricade at 50 km/h (the car goes through
+and keeps going) and into a fixed one (it stops):
 
 ```
 "F:\Programs_\Godot\Godot_4.7\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 120 res://tests/off_track_test.tscn
@@ -208,62 +213,116 @@ Godot_v4.7.2-stable_win64_console.exe --path . --fixed-fps 60 res://scenes/track
 ```
 
 On the circuit, `--at=<metres>` starts the car that far round the lap,
-`--demo` hands it to the autopilot, and `--aerial=<metres>` puts a fixed
-camera that high over the island.
+`--demo` hands it to the autopilot, `--aerial=<metres>` puts a fixed
+camera that high over the island, and `--cam=x,y,z,tx,ty,tz` puts one
+anywhere, looking at a point.
 
 ## The Lagos Island circuit
 
-The route is the Lagos Island ring, run **anticlockwise**. It starts on New
-Marina Road by the Marina/CMS ferry terminal, heading east, and passes:
+**The roads.** Only the roads painted red on a map of Lagos Island and
+Ikoyi exist in the game: 57 km of them, matched onto OpenStreetMap. That
+includes every carriageway of every dual carriageway, and every slip road
+and cloverleaf loop the paint covers. Each keeps its real width and height.
+Streets that weren't painted aren't built, so the ground runs between the
+buildings there. All the other painted roads can be driven too, and they
+have their own barriers.
 
-- the National Museum at Onikan, then onto the Ring Road;
-- the 1.5 km Ring Road viaduct along the lagoon, 12 m up;
-- north past Obalende, then a single-lane slip road onto the northern
-  Ring Road, heading west past the Oba's palace;
-- Adeniji Adele Road into a hairpin at Ebute Ero;
-- south down the Eko Bridge approach, then Apongbon Bridge, and back to the
-  Marina.
+**The circuit** is the longest, twistiest loop through those roads that a
+car can drive: 16.4 km, clockwise. The search tried every loop and kept
+the best one that:
+
+- passes each junction only once;
+- never crosses itself at street level (it goes over itself once, on a
+  flyover);
+- uses only one carriageway of any road;
+- makes no turn sharper than a car can take.
+
+Corners and climbs count for extra, not just length. The roads are closed
+for the race, so the loop runs against the one-way direction where that
+makes it longer (7 km of it). From the line it goes:
+
+- along **New Marina Road** and round the Marina Roundabout, up Adeniji
+  Adele Road and over the **Apongbon bridge** slip road, 6 m up;
+- into the old town: Broad Street, Issa Williams Street, then **Balogun
+  and Martin Streets** through the markets, 5 m wide in places;
+- down **Old Marina Street** (1.6 km), into the **Campbell Street and
+  Tafawa Balewa Square zigzag**, and round Onikan onto Awolowo Road;
+- King George V Road, Igbosere Road and Simpson Street, then
+  **Bamgbose Street** cutting diagonally across the island for 1.2 km;
+- Nnamdi Azikiwe Street and **Idumagbo Avenue**, then round a cloverleaf
+  loop and up onto the **Ring Road**, 12 m over the lagoon shore;
+- through the slip roads at Obalende, and back down the Ring Road and New
+  Marina Road to the line.
 
 | | |
 | --- | --- |
-| Length | 8.97 km (the OSM roads measure 8.98 km; smoothing the kinks where OSM ways meet takes off 0.1 %) |
-| Width | 12.5 m on the three-lane motorway stretches, 8 m on two-lane roads, 5 m on the slip road |
-| Bridges | 6 spans, at 6 m per OSM layer, ramps at 4.5 % or less |
-| Tightest corner | the Ebute Ero hairpin, about 20 m radius |
+| Length | 16.43 km (the OSM roads measure 16.68 km; rounding off the corners at junctions takes off 1.5 %) |
+| Width | 12.5 m on the three-lane stretches, 5 m in the market streets. It widens to 8 to 9 m in the tightest corners, which are junctions on the ground |
+| Bridges | 4 spans, at 6 m per OSM layer. Ramps are graded at 4.5 % on the OSM roads; the steepest on the circuit is 6 %, where the corners are rounded off |
+| Tightest corner | about 11 m radius (bends that came out tighter, cutting through a junction, are eased to 12 m) |
+| Junction corners | 14, plus a cloverleaf loop and the slip roads |
 
-Anticlockwise isn't a style choice. The slip road in the north-east is
-mapped one-way in that direction, and following each dual carriageway's
-legal side keeps the car on one consistent carriageway all the way round.
+**Barriers.** The barriers along every road are low concrete dividers,
+0.7 m high, so you can see over them. They still stop the car up to
+1.3 m, so it slides along them rather than riding over.
 
-**One link is made up.** The route turns from Adeniji Adele Road straight
-onto the southbound Eko Bridge approach at Ebute Ero. In reality the bridge
-passes over that junction with no ramp, so the track joins them with a 32 m
-link: that's the hairpin. Everything else is real, legally connected roads.
+**Breakable barricades.** Where another painted road leaves the circuit,
+the barrier opens and a row of red and white plastic water barriers closes
+the road. A car can smash through them and drive on into the network. The
+circuit has 40 of these.
 
-Widths come from each road's OSM lane count (3.5 m a lane plus shoulders).
-Untagged roads get typical counts for their class: three lanes for
-motorways, two for primary roads, one for a slip road. Lagos Island is
+**Fixed barricades.** Where the paint stops, concrete blocks and a ROAD
+CLOSED board close the road for good, and nothing gets past them. There
+are 15, at:
+
+- the bridges off the island: Eko Bridge, Carter Bridge and Third Mainland
+  Bridge;
+- Osborne Road, Ikoyi Road and Awolowo Road;
+- the road south to Victoria Island.
+
+**Arrow boards** stand on the outside of every corner, red with white
+chevrons, facing the cars coming in and pointing the way the road turns.
+One standing in an opening is part of the barricade and goes flying with
+it.
+
+**The city** is only what OSM maps:
+
+- about 18,700 buildings, at their OSM heights or a plausible guess (the
+  Marina towers are tagged, up to 160 m);
+- the rail line (the Blue Line runs on its viaduct along the Marina);
+- parks, pitches, the lagoon and creeks;
+- trees where OSM puts them: single trees, woodland and scrub.
+
+There are no made-up palms or street lamps any more. Lagos Island is
 flat, so heights only come from bridges.
-
-The city: 18,846 buildings at their OSM heights or a plausible guess (the
-Marina towers are tagged, up to 160 m), every other road, the rail lines
-(the Blue Line runs on its viaduct along the Marina), parks, pitches, the
-lagoon, about 2,800 trees, and 214 street lamps.
 
 ### Rebuild it
 
 ```
 python tools/osm/fetch_osm.py data/osm/lagos_island.json --bbox 6.425 3.365 6.478 3.425
-python tools/osm/build_track.py data/osm/lagos_island.json data/tracks/lagos_island/route.json data/tracks/lagos_island
+python tools/osm/trace_network.py <map screenshot> data/osm/lagos_island.json data/tracks/lagos_island/network.json
+python tools/osm/road_network.py data/osm/lagos_island.json data/tracks/lagos_island/network.json - 300 0.15 --route=data/tracks/lagos_island/route.json
+python tools/osm/build_track.py data/osm/lagos_island.json data/tracks/lagos_island
 ```
 
-The first downloads OSM again; skip it to rebuild from the saved download.
-The second writes `track.json` (the racing line), `scenery.json` (the
-city) and `ground.png` (the ground map), which the game reads when the
-circuit loads. That takes about a second. `route.json` is the route itself:
-the matched centre line with the OSM way each point came from. It was
-matched from a sketch of the route drawn on a map; only the OSM geometry
-is kept.
+1. **`fetch_osm.py`** downloads OSM again; skip it to rebuild from the
+   saved download.
+2. **`trace_network.py`** finds the red paint on a map screenshot and fits
+   the screenshot onto OSM's roads, to about 4 m. It then picks out every
+   OSM road the paint runs along, carriageway by carriageway, and writes
+   `network.json`: OSM way ids and the stretch of each that is painted.
+   Only that goes in the project; the screenshot stays out of it. Give it
+   an overlay path as a fourth argument to see what it picked.
+3. **`road_network.py`** searches the network for the circuit, in about a
+   minute, and writes `route.json`. The `0.15` lets the loop run against
+   one-way roads at a 15 % penalty. Leave it out to keep to legal
+   directions; the best legal loop is 12.3 km.
+4. **`build_track.py`** writes the files the game reads when the circuit
+   loads, in about ten seconds:
+   - `track.json`: the racing line, its barriers and arrow boards;
+   - `roads.json`: the other painted roads and the barricades;
+   - `scenery.json`: buildings, rail, pillars and trees;
+   - `ground.png`: the ground map.
 
 The game reads the `.json` files directly, so an export preset must
 include `*.json` in its non-resource export filter.

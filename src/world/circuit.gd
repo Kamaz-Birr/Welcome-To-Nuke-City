@@ -8,6 +8,7 @@ extends Node3D
 ##   --shot-frame=<n>   frame to capture (default 240)
 ##   --window=<WxH>     start in a window of that size instead of fullscreen
 ##   --aerial=<metres>  a fixed camera that high over the circuit, looking down
+##   --cam=x,y,z,tx,ty,tz  a fixed camera at x,y,z looking at tx,ty,tz
 
 const GRID_BACK := 6.0     ## pole position: the car's centre this far behind the line
 const FALL_LIMIT := -30.0  ## a car this far below the ground has left the world: reset it
@@ -56,6 +57,12 @@ func _ready() -> void:
 		($WorldEnvironment as WorldEnvironment).environment.fog_enabled = false   # haze would hide it all from up here
 		camera.global_position = centre + Vector3(0.0, h, h * 0.75)
 		camera.look_at(centre, Vector3.UP)
+	if _args.has("cam"):
+		var c := String(_args["cam"]).split_floats(",")
+		if c.size() == 6:
+			camera.target = null
+			camera.global_position = Vector3(c[0], c[1], c[2])
+			camera.look_at(Vector3(c[3], c[4], c[5]), Vector3.UP)
 	if _args.has("demo"):
 		var pilot := Autopilot.new()
 		pilot.track = track

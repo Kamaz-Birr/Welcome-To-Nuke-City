@@ -16,8 +16,10 @@ extends Node
 @export var stuck_reset := 2.5
 
 var plan := PackedFloat32Array()
+var bend := PackedFloat32Array()   ## curvature it planned each sample on, 1/m
 var index := -1
 var resets := 0                 ## times it had to put the car back
+var reset_at: Array[float] = [] ## where, in metres round the lap
 var _stuck := 0.0
 
 
@@ -35,10 +37,12 @@ func _plan_speeds() -> void:
 		var b := track.tangents[track.wrap_index(i + 3)]
 		var turn := absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)))
 		curv[i] = turn / (6.0 * track.step)
+	bend.resize(n)
 	for i in n:
 		var k := 0.0
 		for d in range(-4, 5):
 			k = maxf(k, curv[track.wrap_index(i + d)])
+		bend[i] = k
 		plan[i] = minf(top_speed, sqrt(corner_g * 9.81 / maxf(k, 1e-4)))
 	for pass_ in 2:
 		for i in range(n - 1, -1, -1):      # brake in time for what comes next
@@ -55,7 +59,11 @@ func _physics_process(_delta: float) -> void:
 	car.player_controlled = false
 	index = track.nearest(car.global_position, index)
 	var speed := car.forward_speed
-	var look := 6.0 + 0.5 * absf(speed)
+	# Pure pursuit cuts inside a bend by about look² × curvature / 2: keep that
+	# within the room the road leaves beside the car (narrow streets matter).
+	var room := maxf(track.widths[index] * 0.5 - 1.3, 0.3)
+	var k := bend[track.wrap_index(index + roundi(8.0 / track.step))]
+	var look := clampf(minf(6.0 + 0.5 * absf(speed), sqrt(2.0 * room / maxf(k, 1e-4))), 4.0, 30.0)
 	var target := track.points[track.wrap_index(index + roundi(look / track.step))]
 	var local := car.global_transform.affine_inverse() * target
 	var alpha := atan2(local.x, -local.z)
@@ -79,4 +87,5 @@ func _physics_process(_delta: float) -> void:
 	if _stuck > stuck_reset:
 		_stuck = 0.0
 		resets += 1
+		reset_at.append(track.distances[index] if index >= 0 else -1.0)
 		car.reset()

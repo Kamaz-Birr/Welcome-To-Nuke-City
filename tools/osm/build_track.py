@@ -1,26 +1,33 @@
-"""Build a circuit's track and scenery data from OpenStreetMap.
+"""Build a circuit, the roads around it and the city from OpenStreetMap.
 
-    python tools/osm/build_track.py data/osm/lagos_island.json data/tracks/lagos_island/route.json data/tracks/lagos_island
+    python tools/osm/build_track.py data/osm/lagos_island.json data/tracks/lagos_island
 
-Writes into the output folder:
+Reads, from the track folder:
+  network.json  the roads the user painted (tools/osm/trace_network.py)
+  route.json    the circuit through them (tools/osm/road_network.py)
 
-  track.json    the racing line: centre every 2 m, width, height, kerbs,
-                road names, bridge spans, and where lamps and palms stand
-  scenery.json  buildings (footprint + height + colour), every other road
-                and the rail lines (with heights, so flyovers fly), trees
+Writes into it:
+  track.json    the racing line: centre every 2 m, width, height, kerbs, road
+                names, bridge spans, which sides have a barrier, arrow boards
+  roads.json    every other painted road (drivable, with its own barriers) and
+                the barricades: breakable ones across each road that leaves the
+                circuit, fixed ones where the paint stops
+  scenery.json  buildings, the rail line, pillars and trees: only what OSM maps
   ground.png    a colour map of the ground: lagoon, parks, pitches, land use
 
-All geometry is OpenStreetMap (ODbL). Coordinates are metres in Godot's
-frame: x east, y up, z south, with the origin on the start/finish line.
+Only painted roads exist in the game. All geometry is OpenStreetMap (ODbL).
+Coordinates are metres in Godot's frame: x east, y up, z south, with the
+origin on the start/finish line.
 
 How the numbers are chosen:
   width   lanes x 3.5 m plus shoulders; untagged roads get typical lane
           counts for their class (motorway 3, primary 2, slip road 1)
   height  bridges stand 6 m per OSM layer; ramps are graded at 4.5 % or
-          less; bridges shorter than 60 m (culverts, canal crossings) stay flat
+          less along every road; bridges shorter than 60 m stay flat
 """
 import json
 import math
+import os
 import sys
 import zlib
 from collections import defaultdict
@@ -28,43 +35,40 @@ from collections import defaultdict
 import numpy as np
 from PIL import Image, ImageDraw
 
-OSM_PATH, ROUTE_PATH, OUT_DIR = sys.argv[1:4]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from road_network import Network, bridge_layer, num  # noqa: E402
 
-R_EARTH = 6371008.8
+OSM_PATH, OUT_DIR = sys.argv[1:3]
+
 LANE = 3.5
-LAYER_HEIGHT = 6.0
-GRADE = 0.045
-MIN_BRIDGE = 60.0
 STEP = 2.0
+WALL_GAP = 0.25                 # barrier face this far outside the road edge (track.gd)
+WALL_THICK = 0.45
+REACH = WALL_GAP + WALL_THICK   # road surface past the edge, under the barrier
+SAME_LEVEL = 2.5                # roads closer than this in height meet; further apart, one passes over
+BRANCH_STEP = 3.0
 
 DEFAULT_LANES = {"motorway": 3, "trunk": 3, "primary": 2, "secondary": 2, "tertiary": 2,
                  "motorway_link": 1, "trunk_link": 1, "primary_link": 1, "secondary_link": 1,
                  "tertiary_link": 1, "unclassified": 2, "residential": 2, "living_street": 1, "service": 1}
 SHOULDERS = {"motorway": 2.0, "trunk": 1.6, "primary": 1.0, "secondary": 0.8, "motorway_link": 1.5,
              "trunk_link": 1.2, "primary_link": 1.0}
-SCENERY_ROADS = set(DEFAULT_LANES) | {"road"}
 RAIL = {"rail", "subway", "light_rail", "narrow_gauge", "disused", "construction"}
+RANK = {"motorway": 0, "trunk": 0, "primary": 1, "secondary": 1, "tertiary": 2}
 
 osm = json.load(open(OSM_PATH, encoding="utf-8"))
-route = json.load(open(ROUTE_PATH, encoding="utf-8"))
+route = json.load(open(f"{OUT_DIR}/route.json", encoding="utf-8"))
+painted = json.load(open(f"{OUT_DIR}/network.json", encoding="utf-8"))
 elements = osm["elements"]
 ways = {e["id"]: e for e in elements if e["type"] == "way" and "geometry" in e}
 
 LAT0, LON0 = route["points"][0][0], route["points"][0][1]
-KX = math.radians(1) * R_EARTH * math.cos(math.radians(LAT0))
-KY = math.radians(1) * R_EARTH
+net = Network(osm, painted, LAT0, LON0)
 
 
 def en(lat, lon):
     """(east, north) metres from the start/finish line."""
-    return np.array([(lon - LON0) * KX, (lat - LAT0) * KY])
-
-
-def num(v, default=None):
-    try:
-        return float(str(v).split(";")[0].split()[0].replace(",", "."))
-    except (ValueError, IndexError):
-        return default
+    return net.en(lat, lon)
 
 
 def road_width(tags):
@@ -76,19 +80,15 @@ def road_width(tags):
     oneway = tags.get("oneway") in ("yes", "-1", "true", "1") or hw == "motorway" or tags.get("junction") == "roundabout"
     if not lanes:
         lanes = DEFAULT_LANES.get(hw, 2)
-    elif not oneway and lanes > 1:
-        lanes = lanes   # two-way: lanes already counts both directions
-    if not oneway and not num(tags.get("lanes")) and hw not in ("service", "living_street"):
-        lanes = max(lanes, 2)
+        if not oneway and hw not in ("service", "living_street"):
+            lanes = max(lanes, 2)
     if hw == "service":
         return 4.0
     return lanes * LANE + SHOULDERS.get(hw, 0.6)
 
 
-def bridge_layer(tags, length):
-    if tags.get("bridge") in (None, "no") or length < MIN_BRIDGE:
-        return 0.0
-    return max(1.0, num(tags.get("layer"), 1.0))
+def lane_count(tags):
+    return int(num(tags.get("lanes"), DEFAULT_LANES.get(tags.get("highway"), 2)) or 1)
 
 
 def way_length(e):
@@ -98,9 +98,10 @@ def way_length(e):
 
 WAY_LEN = {wid: way_length(e) for wid, e in ways.items()}
 
-# ===================================================================== route
+# ===================================================================== the circuit
 rp = np.array([en(p[0], p[1]) for p in route["points"]])
 rway = [p[2] for p in route["points"]]
+rh = np.array([p[3] for p in route["points"]])
 n0 = len(rp)
 
 
@@ -154,38 +155,63 @@ def smooth_closed(v, half_window, passes=1):
 dense, dsrc = catmull_rom_closed(rp, per_metre=2.0)
 centre, src, raw_len = resample_closed(dense, dsrc, STEP)
 centre = smooth_closed(centre, 6, passes=3)            # irons out the kinks where OSM ways meet (~25 m)
+
+
+def bend_radius(c, reach=4):
+    """Radius of the circle through each point and the points reach samples either side."""
+    a, b, d = np.roll(c, reach, 0), c, np.roll(c, -reach, 0)
+    ab, bd, ad = b - a, d - b, d - a
+    cross = np.abs(ab[:, 0] * bd[:, 1] - ab[:, 1] * bd[:, 0])
+    return np.linalg.norm(ab, axis=1) * np.linalg.norm(bd, axis=1) * np.linalg.norm(ad, axis=1) / np.maximum(2 * cross, 1e-9)
+
+
+# Where a route turns through a junction or round a small roundabout, the OSM
+# lines meet at a point and the smoothed line can still bend tighter than a
+# car can follow between barriers. Ease those bends out to MIN_RADIUS: the
+# line moves a few metres across the junction, which is open road anyway.
+MIN_RADIUS = 12.0
+eased = 0
+for _ in range(60):
+    tight = bend_radius(centre) < MIN_RADIUS
+    if not tight.any():
+        break
+    eased += 1
+    zone = smooth_closed(tight.astype(float), 10) > 0
+    centre = np.where(zone[:, None], smooth_closed(centre, 3), centre)
+if eased:
+    print(f"eased {eased} passes of bends tighter than {MIN_RADIUS:.0f} m; tightest now {bend_radius(centre).min():.1f} m")
+# Smoothing cuts the corners, so the samples bunch up there: space them evenly again.
+seg = np.hypot(*(np.roll(centre, -1, 0) - centre).T)
+cum = np.concatenate([[0.0], np.cumsum(seg)])
+n_even = int(round(cum[-1] / STEP))
+s_even = np.linspace(0.0, cum[-1], n_even, endpoint=False)
+k_ = np.searchsorted(cum, s_even, side="right") - 1
+f_ = (s_even - cum[k_]) / np.maximum(seg[k_], 1e-9)
+nxt = (k_ + 1) % len(centre)
+centre = centre[k_] + (centre[nxt] - centre[k_]) * f_[:, None]
+src_next = np.where(nxt == 0, src[0] + n0, src[nxt])
+src = src[k_] + (src_next - src[k_]) * f_
 seg = np.hypot(*(np.roll(centre, -1, 0) - centre).T)
 LENGTH = float(seg.sum())
 N = len(centre)
 s_of = np.concatenate([[0.0], np.cumsum(seg)])[:-1]
 src_idx = np.floor(src).astype(int) % n0
-print(f"route: OSM polyline {route['length_m'] / 1000:.3f} km -> smoothed centre {LENGTH / 1000:.3f} km, {N} samples")
+src_f = src - np.floor(src)
+print(f"circuit: OSM polyline {route['length_m'] / 1000:.3f} km -> smoothed centre {LENGTH / 1000:.3f} km, {N} samples")
 
-# per-sample attributes from the OSM way each sample came from
-w_raw = np.empty(N); lanes = np.empty(N); layer = np.zeros(N); names = []
+w_raw = np.empty(N); lanes = np.empty(N); on_bridge = np.zeros(N, bool); names = []
 for i in range(N):
     wid = rway[src_idx[i]]
-    tags = ways[wid]["tags"] if wid in ways else {"highway": "primary", "lanes": "2", "name": "Ebute Ero link"}
+    tags = ways[wid]["tags"]
     w_raw[i] = road_width(tags)
-    lanes[i] = num(tags.get("lanes"), DEFAULT_LANES.get(tags.get("highway"), 2))
-    layer[i] = bridge_layer(tags, WAY_LEN.get(wid, 0.0))
-    names.append(tags.get("name") or {"motorway_link": "Ring Road slip road", "motorway": "Ring Road"}.get(tags.get("highway"), "Lagos Island"))
+    lanes[i] = lane_count(tags)
+    on_bridge[i] = bridge_layer(tags, WAY_LEN.get(wid, 0.0)) > 0
+    names.append(tags.get("name") or {"motorway_link": "Ring Road slip road", "motorway": "Ring Road",
+                                      "trunk_link": "slip road", "primary_link": "slip road"}.get(tags.get("highway"), "Lagos Island"))
 width = smooth_closed(w_raw, 10, passes=2)              # tapers over ~40 m
+height = rh[src_idx] * (1 - src_f) + rh[(src_idx + 1) % n0] * src_f
+height = np.maximum(smooth_closed(height, 12, passes=2), 0.0)   # vertical curves ~50 m
 
-# heights: cones down from every bridge sample (graded ramps), then rounded
-target = layer * LAYER_HEIGHT
-d_ring = np.abs(s_of[:, None] - s_of[None, :])
-d_ring = np.minimum(d_ring, LENGTH - d_ring)
-bridge_i = np.nonzero(target > 0)[0]
-height = np.zeros(N)
-for chunk in np.array_split(bridge_i, max(1, len(bridge_i) // 400)):
-    if len(chunk):
-        height = np.maximum(height, (target[chunk][None, :] - GRADE * d_ring[:, chunk]).max(1))
-height = np.maximum(height, 0.0)
-height = smooth_closed(height, 12, passes=2)            # vertical curves ~50 m
-del d_ring
-
-# Godot frame: x east, z south
 X = centre[:, 0]; Z = -centre[:, 1]; Y = height
 tang = np.stack([np.roll(X, -1) - np.roll(X, 1), np.roll(Z, -1) - np.roll(Z, 1)], 1)
 tang /= np.linalg.norm(tang, axis=1, keepdims=True)
@@ -194,92 +220,38 @@ heading = np.arctan2(tang[:, 0], tang[:, 1])
 dpsi = np.angle(np.exp(1j * (np.roll(heading, -1) - heading)))
 curv = smooth_closed(dpsi / STEP, 3)                    # 1/m, positive = turning left
 radius = np.where(np.abs(curv) > 1e-6, 1.0 / np.maximum(np.abs(curv), 1e-6), 1e6)
-print(f"tightest corner radius {radius.min():.0f} m at {s_of[radius.argmin()]:.0f} m; "
+# A tight corner is a junction or a roundabout, wider on the ground than one
+# lane of its OSM line: give the car room to turn there (as street circuits do).
+need = np.interp(radius, [12.0, 20.0, 35.0], [9.0, 8.0, 0.0])
+k = 10
+need = np.max(np.stack([np.roll(need, j) for j in range(-k, k + 1)]), axis=0)
+widened = float(np.sum(smooth_closed(need, 6, 2) > width) * STEP)
+width = np.maximum(width, smooth_closed(need, 6, passes=2))
+print(f"widened {widened:.0f} m of road at tight corners; tightest corner radius {radius.min():.0f} m at {s_of[radius.argmin()]:.0f} m; "
       f"width {width.min():.1f}-{width.max():.1f} m; highest point {Y.max():.1f} m; "
       f"steepest grade {np.abs(np.diff(Y) / STEP).max() * 100:.1f} %")
 
-# kerbs on the inside of corners tighter than 150 m
 kerb = np.zeros(N)
 tight = radius < 150.0
 kerb[tight] = np.where(curv[tight] > 0, -1.0, 1.0)      # -1 left side, +1 right side
-kerb = np.round(smooth_closed(kerb, 5))                 # extend each kerb ~10 m either side
+kerb = np.round(smooth_closed(kerb, 5))
 
-# sections (road names) and bridge spans
 sections = []
 for i, nm in enumerate(names):
     if not sections or sections[-1]["name"] != nm:
         sections.append({"from": round(s_of[i], 1), "name": nm})
 spans = []
-on = target > 0
 for i in range(N):
-    if on[i] and not on[i - 1]:
+    if on_bridge[i] and not on_bridge[i - 1]:
         spans.append([round(s_of[i], 1), None])
-    if spans and spans[-1][1] is None and on[i] and not on[(i + 1) % N]:
+    if spans and spans[-1][1] is None and on_bridge[i] and not on_bridge[(i + 1) % N]:
         spans[-1][1] = round(s_of[i], 1)
 spans = [s for s in spans if s[1] is not None]
 
-# ===================================================================== scenery
-# road network heights: graded cones out from every bridge, along the roads
-nodes_xy = {}
-adj = defaultdict(list)
-node_target = defaultdict(float)
-for wid, e in ways.items():
-    t = e["tags"]
-    if t.get("highway") not in SCENERY_ROADS and t.get("railway") not in RAIL:
-        continue
-    pts = [en(g["lat"], g["lon"]) for g in e["geometry"]]
-    lay = bridge_layer(t, WAY_LEN[wid])
-    for k, nid in enumerate(e["nodes"]):
-        nodes_xy[nid] = pts[k]
-        if lay and 0 < k < len(e["nodes"]) - 1:
-            node_target[nid] = max(node_target[nid], lay * LAYER_HEIGHT)
-        elif lay:
-            node_target[nid] = max(node_target[nid], lay * LAYER_HEIGHT)
-    for a, b in zip(e["nodes"], e["nodes"][1:]):
-        d = float(np.hypot(*(nodes_xy[b] - nodes_xy[a])))
-        adj[a].append((b, d)); adj[b].append((a, d))
-import heapq
-node_h = {}
-heap = [(-h, nid) for nid, h in node_target.items()]
-heapq.heapify(heap)
-while heap:
-    negh, nid = heapq.heappop(heap)
-    h = -negh
-    if nid in node_h:
-        continue
-    node_h[nid] = h
-    for nb, d in adj[nid]:
-        hn = h - GRADE * d
-        if hn > 0.05 and nb not in node_h:
-            heapq.heappush(heap, (-hn, nb))
-
-# a grid over the racing line, to keep scenery off the circuit
 CELL = 25.0
-grid = defaultdict(list)
+c_grid = defaultdict(list)
 for i in range(N):
-    grid[(int(X[i] // CELL), int(Z[i] // CELL))].append(i)
-
-
-def near_track(x, z, margin):
-    """Distance-to-centre test: True if (x, z) is within half width + margin."""
-    cx, cz = int(x // CELL), int(z // CELL)
-    for gx in (cx - 1, cx, cx + 1):
-        for gz in (cz - 1, cz, cz + 1):
-            for i in grid.get((gx, gz), ()):
-                if (X[i] - x) ** 2 + (Z[i] - z) ** 2 < (width[i] * 0.5 + margin) ** 2:
-                    return True
-    return False
-
-
-# Other roads and rail must not cut into the circuit. Where one would (a slip
-# road merging, a parallel carriageway, a junction, a flyover too low over the
-# track), its edge is pulled back to the circuit's barrier, or the piece is
-# dropped where it lies on the circuit itself. Pillars that would stand on the
-# circuit or pierce its deck are left out.
-BARRIER_REACH = 0.25 + 0.45      # barrier gap + thickness, past the road edge (see track.gd)
-HEADROOM = 4.8                   # a deck lower than this over the circuit is in the way
-PILLAR_EVERY = 30.0
-PILLAR_HALF = 0.65
+    c_grid[(int(X[i] // CELL), int(Z[i] // CELL))].append(i)
 
 
 def track_sample(x, z):
@@ -288,103 +260,357 @@ def track_sample(x, z):
     cx, cz = int(x // CELL), int(z // CELL)
     for gx in (cx - 1, cx, cx + 1):
         for gz in (cz - 1, cz, cz + 1):
-            for i in grid.get((gx, gz), ()):
+            for i in c_grid.get((gx, gz), ()):
                 d = (X[i] - x) ** 2 + (Z[i] - z) ** 2
                 if d < best_d:
                     best_i, best_d = i, d
     return best_i, math.sqrt(best_d)
 
 
-def clashes(x, y, z, margin=0.0):
-    """True if a point at height y over (x, z) is inside the circuit's road and
-    barriers (plus margin) at a height that would get in its way."""
+def on_circuit(x, y, z, extra=REACH + 0.3):
+    """Inside the circuit's road and barriers, at a height where it would meet it."""
     i, d = track_sample(x, z)
-    if i < 0 or d > width[i] * 0.5 + BARRIER_REACH + margin:
+    return i >= 0 and d < width[i] * 0.5 + extra and abs(y - Y[i]) < SAME_LEVEL
+
+
+# ===================================================================== the other painted roads
+circuit_edges = {e for e, _ in route["edges"]}
+deg = defaultdict(int)
+for e in net.edges:
+    deg[e["a"]] += 1
+    deg[e["b"]] += 1
+
+
+def densify(e):
+    """Edge e as points every BRANCH_STEP m: (x, z), height, half width, lanes, way."""
+    pts, h, wids = e["pts"], e["h"], e["way_of_pt"]
+    P, Hh, Wd, Ln, Wy = [], [], [], [], []
+    for k in range(len(pts) - 1):
+        a, b = pts[k], pts[k + 1]
+        L = float(np.hypot(*(b - a)))
+        n = max(1, int(math.ceil(L / BRANCH_STEP)))
+        tags = ways[wids[k + 1]]["tags"]
+        for j in range(n):
+            f = j / n
+            q = a + (b - a) * f
+            P.append((q[0], -q[1]))
+            Hh.append(h[k] + (h[k + 1] - h[k]) * f)
+            Wd.append(road_width(tags) * 0.5)
+            Ln.append(lane_count(tags))
+            Wy.append(wids[k + 1])
+    q = pts[-1]
+    P.append((q[0], -q[1])); Hh.append(h[-1]); Wd.append(Wd[-1]); Ln.append(Ln[-1]); Wy.append(Wy[-1])
+    return np.array(P), np.array(Hh), np.array(Wd), np.array(Ln), Wy
+
+
+branches = []
+for idx, e in enumerate(net.edges):
+    if idx in circuit_edges:
+        continue
+    P, Hh, Wd, Ln, Wy = densify(e)
+    if len(P) < 2:
+        continue
+    # meet the circuit level: blend the height to the circuit's where they join
+    for k in range(len(P)):
+        i, d = track_sample(P[k, 0], P[k, 1])
+        if i < 0 or abs(Hh[k] - Y[i]) > SAME_LEVEL:
+            continue
+        w = float(np.clip(1.0 - (d - width[i] * 0.5) / 25.0, 0.0, 1.0))
+        Hh[k] = Hh[k] * (1 - w) + (Y[i] - 0.02) * w
+    tags = ways[Wy[len(Wy) // 2]]["tags"]
+    branches.append(dict(edge=idx, P=P, H=Hh, half=Wd, lanes=Ln, ways=Wy,
+                         name=tags.get("name") or tags["highway"].replace("_", " "),
+                         rank=RANK.get(tags["highway"].replace("_link", ""), 3),
+                         end_a=deg[e["a"]] == 1, end_b=deg[e["b"]] == 1))
+
+# every road centre sample, for "is this point on a road?" questions
+all_x, all_z, all_y, all_half, all_id, all_mouth = [], [], [], [], [], []
+for i in range(N):
+    all_x.append(X[i]); all_z.append(Z[i]); all_y.append(Y[i]); all_half.append(width[i] * 0.5)
+    all_id.append(-1); all_mouth.append(False)
+
+
+def tangents(P):
+    t = np.zeros_like(P)
+    t[1:-1] = P[2:] - P[:-2]
+    t[0] = P[1] - P[0]
+    t[-1] = P[-1] - P[-2]
+    return t / np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+
+
+barricades = []
+MOUTH_ZONE = 90.0
+for bi, br in enumerate(branches):
+    P, Hh = br["P"], br["H"]
+    inside = np.array([on_circuit(P[k, 0], Hh[k], P[k, 1]) for k in range(len(P))])
+    br["inside"] = inside
+    T = tangents(P)
+    br["T"] = T
+    # mouths: where the road comes out from under the circuit's footprint
+    near_mouth = np.zeros(len(P), bool)
+    runs = []
+    k = 0
+    while k < len(P):
+        if inside[k]:
+            k += 1
+            continue
+        j = k
+        while j + 1 < len(P) and not inside[j + 1]:
+            j += 1
+        runs.append((k, j))
+        k = j + 1
+    br["runs"] = runs
+    cum = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+
+    def row_clear(m_, P=P, T=T, Hh=Hh, half=br["half"]):
+        """A barricade across this road at point m_ keeps off the circuit, end to end."""
+        across_ = np.array([-T[m_, 1], T[m_, 0]])
+        reach_ = half[m_] + WALL_GAP + 0.3
+        for f_ in (-1.0, -0.5, 0.0, 0.5, 1.0):
+            q_ = P[m_] + across_ * reach_ * f_
+            if on_circuit(q_[0], Hh[m_], q_[1], extra=REACH + 1.0):
+                return False
+        return True
+    for (k0, k1) in runs:
+        for at_start, kk, step in ((True, k0, 1), (False, k1, -1)):
+            if (at_start and k0 > 0) or (not at_start and k1 < len(P) - 1):
+                # A mouth: the barricade goes across the road at the first point
+                # where the whole row is clear of the circuit (a slip road that
+                # peels off at a shallow angle needs it well back, or the end of
+                # the row pokes into the circuit's lane).
+                m = kk
+                while 0 <= m + step < len(P) and not row_clear(m) and abs(m - kk) < 120:
+                    m += step
+                lo_, hi_ = min(cum[kk], cum[m]), max(cum[kk], cum[m])   # from where it leaves to its barricade
+                near_mouth |= (cum > lo_ - MOUTH_ZONE) & (cum < hi_ + 30.0) if step > 0 else (cum > lo_ - 30.0) & (cum < hi_ + MOUTH_ZONE)
+                t = T[m] * (1 if step > 0 else -1)
+                barricades.append(dict(t=1, x=P[m, 0], y=Hh[m], z=P[m, 1], dx=t[0], dz=t[1],
+                                       w=2 * (br["half"][m] + WALL_GAP), road=bi))
+            elif (at_start and br["end_a"]) or (not at_start and br["end_b"]):
+                # the paint stops: close the road for good, a little short of the cut
+                m = min(max(kk + 2 * step, 0), len(P) - 1) if (k1 - k0) > 4 else kk
+                while k0 <= m + step <= k1 and not row_clear(m) and abs(m - kk) < 40:
+                    m += step                  # back along the road, off the circuit's lane
+                t = T[m] * (-1 if at_start else 1)
+                barricades.append(dict(t=0, x=P[m, 0], y=Hh[m], z=P[m, 1], dx=t[0], dz=t[1],
+                                       w=2 * (br["half"][m] + WALL_GAP), road=bi))
+    br["near_mouth"] = near_mouth
+    # two roads leaving at the same spot share one barricade
+    seen_b = []
+    for b in barricades:
+        if all(math.hypot(b["x"] - o["x"], b["z"] - o["z"]) > 2.0 or b["t"] != o["t"] for o in seen_b):
+            seen_b.append(b)
+    barricades[:] = seen_b
+    for k in range(len(P)):
+        all_x.append(P[k, 0]); all_z.append(P[k, 1]); all_y.append(Hh[k]); all_half.append(br["half"][k])
+        all_id.append(bi); all_mouth.append(bool(near_mouth[k]))
+
+all_x, all_z, all_y = np.array(all_x), np.array(all_z), np.array(all_y)
+all_half, all_id, all_mouth = np.array(all_half), np.array(all_id), np.array(all_mouth)
+R_CELL = 30.0
+r_grid = defaultdict(list)
+for j, (x, z) in enumerate(zip(all_x, all_z)):
+    r_grid[(int(x // R_CELL), int(z // R_CELL))].append(j)
+r_grid = {k: np.array(v) for k, v in r_grid.items()}
+
+
+def roads_at(x, z, margin):
+    """Indices of road centre samples whose road covers (x, z), plus margin."""
+    cx, cz = int(x // R_CELL), int(z // R_CELL)
+    hits = []
+    for gx in (cx - 1, cx, cx + 1):
+        for gz in (cz - 1, cz, cz + 1):
+            b = r_grid.get((gx, gz))
+            if b is None:
+                continue
+            d = np.hypot(all_x[b] - x, all_z[b] - z)
+            hits.append(b[d < all_half[b] + margin])
+    return np.concatenate(hits) if hits else np.array([], int)
+
+
+def on_any_road(x, z, margin, y=None, exclude=None):
+    j = roads_at(x, z, margin)
+    if exclude is not None:
+        j = j[all_id[j] != exclude]
+    if y is not None:
+        j = j[np.abs(all_y[j] - y) < SAME_LEVEL]
+    return len(j) > 0
+
+
+# barriers along the circuit: open only where a road leaves it
+walls = np.full(N, 3, int)                 # bit 1: left barrier, bit 2: right barrier
+for i in range(N):
+    for bit, side in ((1, -1.0), (2, 1.0)):
+        reach = width[i] * 0.5 + WALL_GAP
+        wx, wz = X[i] + right[i, 0] * side * reach, Z[i] + right[i, 1] * side * reach
+        j = roads_at(wx, wz, 0.2)
+        j = j[(all_id[j] >= 0) & all_mouth[j] & (np.abs(all_y[j] - Y[i]) < SAME_LEVEL)]
+        if len(j):
+            walls[i] &= ~bit
+gaps = int(((walls & 1) == 0).sum() + ((walls & 2) == 0).sum())
+print(f"circuit barriers: open for {gaps * STEP:.0f} m where {sum(1 for b in barricades if b['t'] == 1)} "
+      f"roads leave it (each closed by a breakable barricade)")
+
+# barriers along the other roads: everywhere but where another road meets them
+def over_circuit(p, out, reach, y):
+    """The point reach metres out from p lies over the circuit's surface, and
+    higher than it but too low to be a deck the car passes under (a deck 3 m
+    up, 1 m thick, still clears the car's 1.45 m)."""
+    q = p + out * reach
+    i, d = track_sample(q[0], q[1])
+    if i < 0 or d > width[i] * 0.5 + REACH + 0.2:
         return False
-    return Y[i] - 1.5 < y < Y[i] + HEADROOM
+    dy = y - Y[i]
+    return 0.05 < dy < 3.0
 
 
-route_ways = set(rway)
-roads_out, rail_out, pillars_out = [], [], []
-ROAD_KIND = {"motorway": 0, "trunk": 0, "primary": 1, "secondary": 1, "tertiary": 2, "service": 3}
-trimmed = dropped_pts = skipped_pillars = 0
+roads_out = []
+trimmed_edges = 0
+for bi, br in enumerate(branches):
+    P, Hh, half, T = br["P"], br["H"], br["half"], br["T"]
+    R2 = np.stack([-T[:, 1], T[:, 0]], 1)
+    for (k0, k1) in br["runs"]:
+        # carry the surface a point into the circuit's footprint so the two meet
+        a = max(k0 - 1, 0)
+        b = min(k1 + 1, len(P) - 1)
+        if b - a < 1:
+            continue
+        pts, wl = [], []
+        Hh = Hh.copy()
+        for k in (a, b):
+            if br["inside"][k]:
+                # the point carried into the circuit's footprint tucks under its surface
+                i_, _ = track_sample(P[k, 0], P[k, 1])
+                Hh[k] = max(min(Hh[k], Y[i_] - 0.03), -0.03)   # under the circuit, never under the ground
+        for k in range(a, b + 1):
+            flags = 0
+            sides = []
+            for bit, side in ((1, -1.0), (2, 1.0)):
+                # The surface (which runs on under the barrier) must not lie over
+                # the circuit's any higher than it: a road climbing away beside
+                # the circuit would be a ramp under the car's wheels. Trim it.
+                h_side = half[k]
+                if over_circuit(P[k], R2[k] * side, h_side + REACH, Hh[k]):
+                    lo_, hi_ = 0.0, h_side + REACH
+                    for _ in range(10):
+                        mid = (lo_ + hi_) / 2
+                        if over_circuit(P[k], R2[k] * side, mid, Hh[k]):
+                            hi_ = mid
+                        else:
+                            lo_ = mid
+                    h_side = max(lo_ - REACH, 0.0)
+                    trimmed_edges += 1
+                sides.append(h_side)
+                reach = h_side + WALL_GAP
+                wx, wz = P[k, 0] + R2[k, 0] * side * reach, P[k, 1] + R2[k, 1] * side * reach
+                if on_circuit(wx, Hh[k], wz, extra=REACH + 0.1):
+                    continue
+                if on_any_road(wx, wz, 0.3, y=Hh[k], exclude=bi):
+                    continue
+                flags |= bit
+            pts.extend([round(P[k, 0], 2), round(Hh[k], 2), round(P[k, 1], 2), round(sides[0], 2), round(sides[1], 2)])
+            wl.append(flags)
+        roads_out.append({"name": br["name"], "k": br["rank"], "lanes": int(np.median(br["lanes"][a:b + 1])),
+                          "p": pts, "walls": wl})
+print(f"other painted roads: {len(roads_out)} pieces ({trimmed_edges} edges trimmed off the circuit), "
+      f"{sum(len(r['walls']) for r in roads_out) * BRANCH_STEP / 1000:.1f} km; "
+      f"{sum(1 for b in barricades if b['t'] == 0)} fixed barricades where the paint stops")
+
+# ===================================================================== arrow boards
+# On the outside of every corner, facing the cars coming into it, pointing the way.
+arrows = []
+bend = np.abs(curv) > 1.0 / 90.0
+i = 0
+visited = np.zeros(N, bool)
+for start in range(N):
+    if not bend[start] or bend[start - 1] or visited[start]:
+        continue
+    j = start
+    while bend[(j + 1) % N] and (j + 1) % N != start:
+        j = (j + 1) % N
+    # merge with the next bend if it follows within 20 m the same way
+    span = list(range(start, j + 1)) if j >= start else list(range(start, N)) + list(range(0, j + 1))
+    for q in span:
+        visited[q] = True
+    turn = float(np.sum(dpsi[span]))
+    if abs(math.degrees(turn)) < 25:
+        continue
+    side = 1.0 if turn > 0 else -1.0          # turning left (dpsi > 0): boards on the outside, the right
+    entry = span[0]
+    count = 3 if abs(math.degrees(turn)) < 70 else 5
+    spacing = float(np.clip(len(span) * STEP / max(count - 1, 1), 6.0, 14.0))
+    approach = tang[(entry - 3) % N]
+    for c in range(count):
+        q = (entry + int(round(c * spacing / STEP))) % N
+        bit = 1 if side < 0 else 2
+        open_side = not (walls[q] & bit)
+        off = width[q] * 0.5 + REACH + (1.8 if open_side else 0.5)
+        ax, az = X[q] + right[q, 0] * side * off, Z[q] + right[q, 1] * side * off
+        arrows.append([round(ax, 2), round(Y[q], 2), round(az, 2),
+                       round(math.atan2(-approach[0], -approach[1]), 3),   # board faces back down the road
+                       1 if turn < 0 else -1,                              # arrow: +1 points right, -1 left
+                       1 if open_side else 0])                             # in a barricaded gap: breakable
+print(f"arrow boards: {len(arrows)} ({sum(a[5] for a in arrows)} standing in barricaded openings)")
+
+# ===================================================================== scenery
+# rail (the Blue Line runs along Marina): kept clear of every road
+rail_out, pillars_out = [], []
 for wid, e in ways.items():
-    t = e["tags"]
-    hw, rw = t.get("highway"), t.get("railway")
-    if hw not in SCENERY_ROADS and rw not in RAIL:
+    t = e.get("tags", {})
+    if t.get("railway") not in RAIL:
         continue
     pts = []
     for nid, g in zip(e["nodes"], e["geometry"]):
         p = en(g["lat"], g["lon"])
-        pts.append((p[0], node_h.get(nid, 0.0), -p[1]))
-    # densify so heights ramp smoothly between far-apart nodes
+        pts.append((p[0], net.node_h.get(nid, 0.0), -p[1]))
     dense_pts = [pts[0]]
     for a, b in zip(pts, pts[1:]):
         L = math.dist((a[0], a[2]), (b[0], b[2]))
-        k = max(1, int(L // 15))
+        k = max(1, int(L // 6))
         for j in range(1, k + 1):
             f = j / k
             dense_pts.append(tuple(a[q] + (b[q] - a[q]) * f for q in range(3)))
-    half = (road_width(t) if hw else (3.2 if rw != "disused" else 2.6)) * 0.5
-    n = len(dense_pts)
-    runs, cur = [], []
-    for k, (x, y, z) in enumerate(dense_pts):
-        a = dense_pts[max(k - 1, 0)]
-        b = dense_pts[min(k + 1, n - 1)]
-        tx, tz = b[0] - a[0], b[2] - a[2]
-        tl = math.hypot(tx, tz) or 1.0
-        sx, sz = -tz / tl, tx / tl                     # unit vector across the road
-        if clashes(x, y, z) or (hw and wid in route_ways and track_sample(x, z)[1] < 2.0):
-            dropped_pts += 1
+    half = 3.2 * 0.5 if t.get("railway") != "disused" else 1.3
+    runs_, cur = [], []
+    for (x, y, z) in dense_pts:
+        j = roads_at(x, z, half + 0.7)
+        clash = len(j) and np.any((all_y[j] - 1.5 < y) & (y < all_y[j] + 4.8))
+        if clash:
             if cur:
-                runs.append(cur); cur = []
+                runs_.append(cur); cur = []
             continue
-        edges = []
-        for sign in (-1.0, 1.0):
-            reach = half
-            if clashes(x + sx * sign * reach, y, z + sz * sign * reach):
-                lo, hi = 0.0, reach                    # pull this edge back to the barrier
-                for _ in range(8):
-                    mid = (lo + hi) / 2
-                    if clashes(x + sx * sign * mid, y, z + sz * sign * mid):
-                        hi = mid
-                    else:
-                        lo = mid
-                reach = lo
-                trimmed += 1
-            edges.append(reach)
-        if edges[0] + edges[1] < 1.0:
-            dropped_pts += 1
-            if cur:
-                runs.append(cur); cur = []
-            continue
-        cur.append((x, y, z, edges[0], edges[1]))
+        cur.append((x, y, z, half, half))
     if cur:
-        runs.append(cur)
-    for r in runs:
+        runs_.append(cur)
+    for r in runs_:
         if len(r) < 2:
             continue
-        flat = [round(c, 2) for q in r for c in q]
-        if hw:
-            roads_out.append({"k": ROAD_KIND.get(hw.replace("_link", ""), 2), "p": flat})
-        else:
-            rail_out.append({"k": 9, "p": flat})
-        # pillars under the raised parts, never on the circuit
+        rail_out.append({"k": 9, "p": [round(c, 2) for q in r for c in q]})
         since = 0.0
         for a, b in zip(r, r[1:]):
             if min(a[1], b[1]) <= 1.2:
                 continue
             since += math.dist((a[0], a[2]), (b[0], b[2]))
-            if since > PILLAR_EVERY and a[1] > 3.0:
+            if since > 30.0 and a[1] > 3.0:
                 since = 0.0
-                top = a[1] - 1.0
-                i, d = track_sample(a[0], a[2])
-                if i >= 0 and d < width[i] * 0.5 + BARRIER_REACH + PILLAR_HALF + 0.3 and top > Y[i] - 1.3:
-                    skipped_pillars += 1
+                if on_any_road(a[0], a[2], 1.2):
                     continue
-                pillars_out.append([round(a[0], 2), round(a[2], 2), round(top, 2)])
-print(f"other roads kept clear of the circuit: {trimmed} edges pulled back, {dropped_pts} points dropped, "
-      f"{skipped_pillars} pillars left out, {len(pillars_out)} pillars placed")
+                pillars_out.append([round(a[0], 2), round(a[2], 2), round(a[1] - 1.0, 2)])
+
+# pillars under the raised parts of the painted roads, never standing on a road
+for r in roads_out:
+    p = r["p"]
+    since = 0.0
+    for j in range(0, len(p) - 5, 5):
+        x, y, z = p[j], p[j + 1], p[j + 2]
+        since += math.dist((x, z), (p[j + 5], p[j + 7]))
+        if y > 3.0 and since > 30.0:
+            since = 0.0
+            under = roads_at(x, z, 1.4)
+            if len(under) and np.any(all_y[under] < y - 1.5):
+                continue
+            pillars_out.append([round(x, 2), round(z, 2), round(y - 1.0, 2)])
+print(f"rail: {len(rail_out)} pieces; pillars: {len(pillars_out)}")
 
 # buildings
 PALETTE_LOW = 10    # colour indices 0..9 are everyday buildings, 10..13 towers
@@ -420,7 +646,8 @@ for e in elements:
             continue
         if area < 0:
             pts = pts[::-1]                 # counter-clockwise (east, north)
-        if any(near_track(x, -y, 1.5) for x, y in pts) or near_track(sum(p[0] for p in pts) / len(pts), -sum(p[1] for p in pts) / len(pts), 1.5):
+        cx = sum(p[0] for p in pts) / len(pts); cy = sum(p[1] for p in pts) / len(pts)
+        if any(on_any_road(x, -y, REACH + 1.0) for x, y in pts) or on_any_road(cx, -cy, REACH + 1.0):
             skipped += 1
             continue
         h = num(t.get("height"))
@@ -443,22 +670,14 @@ for e in elements:
         colour = (10 + int(rnd * 4)) if h > 36 else int(rnd * PALETTE_LOW)
         buildings_out.append({"h": round(h, 1), "c": colour,
                               "p": [round(c, 1) for x, y in pts for c in (x, -y)]})
-print(f"scenery: {len(buildings_out)} buildings ({skipped} on the circuit dropped), "
-      f"{len(roads_out)} road pieces, {len(rail_out)} rail lines")
+print(f"buildings: {len(buildings_out)} ({skipped} standing on a painted road dropped)")
 
-# trees: palms scattered through parks and lawns
+# trees: only where OSM maps them (single trees, and woodland and scrub filled in)
 trees = []
 rng = np.random.default_rng(234)
-park_polys = []
-for e in elements:
-    t = e.get("tags", {})
-    if t.get("leisure") in ("park", "garden") or t.get("landuse") in ("grass", "recreation_ground", "cemetery") \
-            or t.get("natural") in ("wood", "scrub"):
-        if e["type"] == "way" and "geometry" in e:
-            park_polys.append([tuple(en(p["lat"], p["lon"])) for p in e["geometry"]])
 
 
-def inside(pt, poly):
+def inside_poly(pt, poly):
     x, y = pt; c = False
     for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
         if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1 + 1e-12) + x1:
@@ -466,19 +685,28 @@ def inside(pt, poly):
     return c
 
 
-for poly in park_polys:
-    a = abs(ring_area(poly))
-    if a < 150:
-        continue
-    xs = [p[0] for p in poly]; ys = [p[1] for p in poly]
-    want = min(int(a / 260.0), 400)
-    tries = 0
-    while want > 0 and tries < want * 6:
-        tries += 1
-        p = (rng.uniform(min(xs), max(xs)), rng.uniform(min(ys), max(ys)))
-        if inside(p, poly) and not near_track(p[0], -p[1], 4.0):
-            trees.append([round(p[0], 1), round(-p[1], 1), round(float(rng.uniform(0, 6.283)), 2), round(float(rng.uniform(0.8, 1.25)), 2)])
-            want -= 1
+for e in elements:
+    t = e.get("tags", {})
+    if e["type"] == "node" and t.get("natural") == "tree":
+        p = en(e["lat"], e["lon"])
+        if not on_any_road(p[0], -p[1], 2.0):
+            trees.append([round(p[0], 1), round(-p[1], 1), round(float(rng.uniform(0, 6.283)), 2), 1.0])
+    elif t.get("natural") in ("wood", "scrub") and e["type"] == "way" and "geometry" in e:
+        poly = [tuple(en(p["lat"], p["lon"])) for p in e["geometry"]]
+        a = abs(ring_area(poly))
+        if a < 150:
+            continue
+        xs = [p[0] for p in poly]; ys = [p[1] for p in poly]
+        want = min(int(a / (180.0 if t["natural"] == "wood" else 420.0)), 400)
+        tries = 0
+        while want > 0 and tries < want * 6:
+            tries += 1
+            p = (rng.uniform(min(xs), max(xs)), rng.uniform(min(ys), max(ys)))
+            if inside_poly(p, poly) and not on_any_road(p[0], -p[1], 3.0):
+                trees.append([round(p[0], 1), round(-p[1], 1), round(float(rng.uniform(0, 6.283)), 2),
+                              round(float(rng.uniform(0.8, 1.25)), 2)])
+                want -= 1
+print(f"trees: {len(trees)} (OSM single trees, woodland and scrub)")
 
 # ===================================================================== ground map
 bb = osm["nuke_city"]["bbox"]          # south west north east
@@ -535,13 +763,11 @@ def poly_px(ring):
 
 water_rel = [e for e in elements if e["type"] == "relation" and e.get("tags", {}).get("natural") == "water"]
 for e in water_rel:
-    outers = assemble([m["geometry"] for m in e["members"] if m.get("role") == "outer" and "geometry" in m])
-    for r in outers:
+    for r in assemble([m["geometry"] for m in e["members"] if m.get("role") == "outer" and "geometry" in m]):
         if len(r) > 2:
             dr.polygon(poly_px(r), fill=COLOURS["water"] + (0,))
 for e in water_rel:
-    inners = assemble([m["geometry"] for m in e["members"] if m.get("role") == "inner" and "geometry" in m])
-    for r in inners:
+    for r in assemble([m["geometry"] for m in e["members"] if m.get("role") == "inner" and "geometry" in m]):
         if len(r) > 2:
             dr.polygon(poly_px(r), fill=LAND + (255,))
 
@@ -589,53 +815,16 @@ for _, e, col, alpha in sorted(order, key=lambda o: o[0]):
 img.save(f"{OUT_DIR}/ground.png", optimize=True)
 print(f"ground map {GW}x{GH} at {mpp:.2f} m/px")
 
-# ===================================================================== lamps and palms along the circuit
-lamps, palms = [], []
-for i in range(0, N, int(42 / STEP)):
-    # lamps on the driver's left (the median on the dual carriageways)
-    off = width[i] * 0.5 + 0.9
-    lamps.append([round(X[i] - right[i, 0] * off, 2), round(Y[i], 2), round(Z[i] - right[i, 1] * off, 2), round(float(heading[i]), 3)])
-for i in range(0, N, int(26 / STEP)):
-    if Y[i] > 0.5:
-        continue                       # nothing grows on a flyover
-    off = width[i] * 0.5 + 3.2
-    px_, pz_ = X[i] + right[i, 0] * off, Z[i] + right[i, 1] * off
-    if near_track(px_, pz_, 2.5):
-        continue
-    gx, gy = to_px((px_, -pz_))
-    if 0 <= gx < GW and 0 <= gy < GH and img.getpixel((int(gx), int(gy)))[3] == 0:
-        continue                       # in the water
-    palms.append([round(px_, 2), 0.0, round(pz_, 2), round(float(rng.uniform(0, 6.283)), 2), round(float(rng.uniform(0.85, 1.2)), 2)])
-
-# keep palms off buildings and other roads (coarse check against road pieces)
-road_grid = defaultdict(list)
-for r in roads_out:
-    p = r["p"]
-    for j in range(0, len(p), 5):
-        road_grid[(int(p[j] // CELL), int(p[j + 2] // CELL))].append((p[j], p[j + 2], 2.0 * max(p[j + 3], p[j + 4])))
-
-
-def on_road(x, z):
-    cx, cz = int(x // CELL), int(z // CELL)
-    for gx in (cx - 1, cx, cx + 1):
-        for gz in (cz - 1, cz, cz + 1):
-            for rx, rz, w in road_grid.get((gx, gz), ()):
-                if (rx - x) ** 2 + (rz - z) ** 2 < (w * 0.5 + 1.5) ** 2:
-                    return True
-    return False
-
-
-palms = [p for p in palms if not on_road(p[0], p[2])]
-trees = [t for t in trees if not on_road(t[0], t[1])]
 
 # ===================================================================== write
 def r2(a, d=2):
     return [round(float(v), d) for v in a]
 
 
+attribution = "Map data (c) OpenStreetMap contributors, ODbL"
 track = {
     "name": route["name"],
-    "attribution": "Map data (c) OpenStreetMap contributors, ODbL",
+    "attribution": attribution,
     "origin": {"lat": LAT0, "lon": LON0},
     "direction": route["direction"],
     "length": round(LENGTH, 1),
@@ -645,18 +834,20 @@ track = {
     "width": r2(width),
     "lanes": [int(v) for v in lanes],
     "kerb": [int(v) for v in kerb],
+    "walls": [int(v) for v in walls],
     "sections": sections,
     "bridges": spans,
-    "lamps": lamps,
-    "palms": palms,
+    "arrows": arrows,
     "ground": {"image": "ground.png", "min_x": round(float(sw[0]), 1), "max_x": round(float(ne[0]), 1),
                "min_z": round(float(-ne[1]), 1), "max_z": round(float(-sw[1]), 1)},
 }
 json.dump(track, open(f"{OUT_DIR}/track.json", "w"), separators=(",", ":"))
-json.dump({"attribution": track["attribution"], "buildings": buildings_out, "roads": roads_out, "rail": rail_out,
+json.dump({"attribution": attribution, "roads": roads_out,
+           "barricades": [{"t": b["t"], "p": [round(b["x"], 2), round(b["y"], 2), round(b["z"], 2)],
+                           "yaw": round(math.atan2(b["dx"], b["dz"]), 3), "w": round(b["w"], 2)} for b in barricades]},
+          open(f"{OUT_DIR}/roads.json", "w"), separators=(",", ":"))
+json.dump({"attribution": attribution, "buildings": buildings_out, "rail": rail_out,
            "pillars": pillars_out, "trees": trees}, open(f"{OUT_DIR}/scenery.json", "w"), separators=(",", ":"))
-import os
-for f in ("track.json", "scenery.json", "ground.png"):
+for f in ("track.json", "roads.json", "scenery.json", "ground.png"):
     print(f"  {f}: {os.path.getsize(f'{OUT_DIR}/{f}') / 1e6:.2f} MB")
-print(f"{len(lamps)} lamps, {len(palms)} roadside palms, {len(trees)} park trees; "
-      f"{len(sections)} named sections, {len(spans)} bridge spans")
+print(f"{len(sections)} named sections, {len(spans)} bridge spans")

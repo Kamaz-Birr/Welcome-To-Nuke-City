@@ -1,0 +1,1553 @@
+{
+ "source": "Roads picked by the user on a map screenshot (red paint); geometry is OpenStreetMap (ODbL).",
+ "osm": "data/osm/lagos_island.json",
+ "pieces": [
+  {
+   "way": 5150133,
+   "from": 0.0,
+   "to": 476.6,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 5153487,
+   "from": 0.0,
+   "to": 242.8,
+   "name": "",
+   "highway": "primary_link"
+  },
+  {
+   "way": 8474550,
+   "from": 0.0,
+   "to": 69.2,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 8512167,
+   "from": 0.0,
+   "to": 173.5,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 8512191,
+   "from": 0.0,
+   "to": 370.8,
+   "name": "Osborne Road",
+   "highway": "primary"
+  },
+  {
+   "way": 8564555,
+   "from": 0.0,
+   "to": 555.3,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 10561240,
+   "from": 0.0,
+   "to": 859.1,
+   "name": "Eko Bridge",
+   "highway": "motorway"
+  },
+  {
+   "way": 10561241,
+   "from": 0.0,
+   "to": 691.7,
+   "name": "Apogbon Bridge",
+   "highway": "motorway"
+  },
+  {
+   "way": 10561261,
+   "from": 0.0,
+   "to": 398.5,
+   "name": "Tafawa Balewa Square",
+   "highway": "primary"
+  },
+  {
+   "way": 10561262,
+   "from": 0.0,
+   "to": 137.2,
+   "name": "Campbell Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 10561279,
+   "from": 172.1,
+   "to": 216.9,
+   "name": "Force Road",
+   "highway": "primary"
+  },
+  {
+   "way": 16369732,
+   "from": 0.0,
+   "to": 1513.7,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 87805656,
+   "from": 0.0,
+   "to": 586.2,
+   "name": "Martin Street",
+   "highway": "tertiary"
+  },
+  {
+   "way": 87805666,
+   "from": 0.0,
+   "to": 339.7,
+   "name": "Carter Bridge",
+   "highway": "secondary"
+  },
+  {
+   "way": 88260919,
+   "from": 0.0,
+   "to": 296.2,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 88260924,
+   "from": 0.0,
+   "to": 148.6,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 88260932,
+   "from": 0.0,
+   "to": 177.4,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 88260945,
+   "from": 0.0,
+   "to": 600.1,
+   "name": "Ring Road",
+   "highway": "primary"
+  },
+  {
+   "way": 88260959,
+   "from": 0.0,
+   "to": 309.8,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 88260970,
+   "from": 0.0,
+   "to": 497.3,
+   "name": "Adeniji Adele Road",
+   "highway": "primary"
+  },
+  {
+   "way": 88260974,
+   "from": 0.0,
+   "to": 168.4,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 88270781,
+   "from": 0.0,
+   "to": 461.4,
+   "name": "Massey Bamgboshe Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 88273960,
+   "from": 65.0,
+   "to": 91.2,
+   "name": "Adeniji Adele Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 88274562,
+   "from": 0.0,
+   "to": 343.9,
+   "name": "Simpson Street",
+   "highway": "primary"
+  },
+  {
+   "way": 88669570,
+   "from": 0.0,
+   "to": 394.7,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 88669602,
+   "from": 0.0,
+   "to": 191.0,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 88669623,
+   "from": 0.0,
+   "to": 79.5,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 88669639,
+   "from": 0.0,
+   "to": 324.6,
+   "name": "",
+   "highway": "primary"
+  },
+  {
+   "way": 88669648,
+   "from": 0.0,
+   "to": 126.4,
+   "name": "",
+   "highway": "primary"
+  },
+  {
+   "way": 88669663,
+   "from": 0.0,
+   "to": 559.2,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 88669668,
+   "from": 0.0,
+   "to": 474.1,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 88683339,
+   "from": 0.0,
+   "to": 453.8,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 88683345,
+   "from": 0.0,
+   "to": 500.2,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 88683371,
+   "from": 0.0,
+   "to": 147.8,
+   "name": "Idumagbo Avenue",
+   "highway": "secondary"
+  },
+  {
+   "way": 93855590,
+   "from": 0.0,
+   "to": 126.5,
+   "name": "Idumagbo Avenue",
+   "highway": "secondary"
+  },
+  {
+   "way": 93855592,
+   "from": 0.0,
+   "to": 306.2,
+   "name": "Simpson Street",
+   "highway": "primary"
+  },
+  {
+   "way": 93855599,
+   "from": 0.0,
+   "to": 80.1,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 93855600,
+   "from": 0.0,
+   "to": 101.9,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 93855602,
+   "from": 0.0,
+   "to": 158.4,
+   "name": "",
+   "highway": "primary"
+  },
+  {
+   "way": 93855606,
+   "from": 0.0,
+   "to": 66.7,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 93855609,
+   "from": 0.0,
+   "to": 212.7,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 93855610,
+   "from": 0.0,
+   "to": 392.8,
+   "name": "Osborne Road",
+   "highway": "primary"
+  },
+  {
+   "way": 93855611,
+   "from": 0.0,
+   "to": 195.3,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 93855612,
+   "from": 0.0,
+   "to": 83.3,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 93855613,
+   "from": 0.0,
+   "to": 21.8,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 93855614,
+   "from": 0.0,
+   "to": 476.0,
+   "name": "Third Mainland Bridge",
+   "highway": "motorway"
+  },
+  {
+   "way": 93855615,
+   "from": 0.0,
+   "to": 794.4,
+   "name": "Osborne Road",
+   "highway": "primary"
+  },
+  {
+   "way": 93855616,
+   "from": 0.0,
+   "to": 480.6,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 93855617,
+   "from": 0.0,
+   "to": 327.5,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 93855618,
+   "from": 0.0,
+   "to": 22.5,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 93855619,
+   "from": 0.0,
+   "to": 328.5,
+   "name": "Third Axial Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 93855621,
+   "from": 0.0,
+   "to": 441.1,
+   "name": "Third Axial Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 93855622,
+   "from": 0.0,
+   "to": 255.0,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 93855623,
+   "from": 0.0,
+   "to": 73.1,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 93855624,
+   "from": 0.0,
+   "to": 166.8,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 93855625,
+   "from": 0.0,
+   "to": 189.0,
+   "name": "Idumagbo Avenue",
+   "highway": "secondary"
+  },
+  {
+   "way": 93855626,
+   "from": 0.0,
+   "to": 184.7,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 93855627,
+   "from": 0.0,
+   "to": 268.7,
+   "name": "Ring Road",
+   "highway": "primary"
+  },
+  {
+   "way": 93858643,
+   "from": 0.0,
+   "to": 203.8,
+   "name": "Apogbon Street",
+   "highway": "motorway"
+  },
+  {
+   "way": 93858646,
+   "from": 0.0,
+   "to": 311.7,
+   "name": "New Marina Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 93858653,
+   "from": 0.0,
+   "to": 677.7,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 93858659,
+   "from": 0.0,
+   "to": 78.0,
+   "name": "Ahmadu Bello Way",
+   "highway": "trunk"
+  },
+  {
+   "way": 93858661,
+   "from": 4.6,
+   "to": 126.7,
+   "name": "Ahmadu Bello Way",
+   "highway": "trunk"
+  },
+  {
+   "way": 129535577,
+   "from": 0.0,
+   "to": 635.1,
+   "name": "Idumagbo Avenue",
+   "highway": "secondary"
+  },
+  {
+   "way": 129556772,
+   "from": 849.8,
+   "to": 977.1,
+   "name": "Igbosere Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 129586392,
+   "from": 0.0,
+   "to": 137.9,
+   "name": "",
+   "highway": "unclassified"
+  },
+  {
+   "way": 129725866,
+   "from": 908.5,
+   "to": 1377.5,
+   "name": "Ikoyi Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 133753444,
+   "from": 0.0,
+   "to": 115.0,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133753445,
+   "from": 0.0,
+   "to": 236.0,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 133753446,
+   "from": 0.0,
+   "to": 229.8,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 133753447,
+   "from": 0.0,
+   "to": 205.0,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 133753449,
+   "from": 0.0,
+   "to": 521.8,
+   "name": "King George V Road",
+   "highway": "unclassified"
+  },
+  {
+   "way": 133753452,
+   "from": 0.0,
+   "to": 265.9,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133755470,
+   "from": 0.0,
+   "to": 356.6,
+   "name": "Ahmadu Bello Way",
+   "highway": "trunk"
+  },
+  {
+   "way": 133755471,
+   "from": 0.0,
+   "to": 92.5,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133755472,
+   "from": 0.0,
+   "to": 70.8,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133755473,
+   "from": 0.0,
+   "to": 315.1,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133755474,
+   "from": 0.0,
+   "to": 1955.3,
+   "name": "New Marina Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 133755475,
+   "from": 0.0,
+   "to": 286.0,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133758770,
+   "from": 0.0,
+   "to": 44.5,
+   "name": "Onikan Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 133758772,
+   "from": 0.0,
+   "to": 61.9,
+   "name": "",
+   "highway": "primary"
+  },
+  {
+   "way": 133758774,
+   "from": 0.0,
+   "to": 204.1,
+   "name": "Onikan Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 133761004,
+   "from": 0.0,
+   "to": 298.6,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133761005,
+   "from": 0.0,
+   "to": 236.0,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133761008,
+   "from": 0.0,
+   "to": 430.9,
+   "name": "New Marina Road",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133761011,
+   "from": 0.0,
+   "to": 76.8,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133761013,
+   "from": 0.0,
+   "to": 23.5,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133761015,
+   "from": 0.0,
+   "to": 158.1,
+   "name": "New Marina Road",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133761017,
+   "from": 0.0,
+   "to": 133.2,
+   "name": "New Marina Road",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133761018,
+   "from": 0.0,
+   "to": 273.0,
+   "name": "Marina Roundabout",
+   "highway": "primary"
+  },
+  {
+   "way": 133761023,
+   "from": 0.0,
+   "to": 148.3,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133761024,
+   "from": 0.0,
+   "to": 60.9,
+   "name": "",
+   "highway": "motorway"
+  },
+  {
+   "way": 133763998,
+   "from": 0.0,
+   "to": 209.4,
+   "name": "Apogbon Street",
+   "highway": "motorway"
+  },
+  {
+   "way": 133764001,
+   "from": 0.0,
+   "to": 639.7,
+   "name": "Apogbon Bridge",
+   "highway": "motorway"
+  },
+  {
+   "way": 133764003,
+   "from": 0.0,
+   "to": 425.2,
+   "name": "",
+   "highway": "primary"
+  },
+  {
+   "way": 133764009,
+   "from": 0.0,
+   "to": 417.6,
+   "name": "",
+   "highway": "primary"
+  },
+  {
+   "way": 133766186,
+   "from": 0.0,
+   "to": 104.6,
+   "name": "",
+   "highway": "primary_link"
+  },
+  {
+   "way": 133766187,
+   "from": 306.0,
+   "to": 475.3,
+   "name": "Carter Bridge",
+   "highway": "primary"
+  },
+  {
+   "way": 133766190,
+   "from": 0.0,
+   "to": 366.5,
+   "name": "Adeniji Adele Road",
+   "highway": "primary"
+  },
+  {
+   "way": 133766196,
+   "from": 0.0,
+   "to": 107.4,
+   "name": "",
+   "highway": "primary_link"
+  },
+  {
+   "way": 133766201,
+   "from": 0.0,
+   "to": 202.1,
+   "name": "",
+   "highway": "primary_link"
+  },
+  {
+   "way": 133772445,
+   "from": 0.0,
+   "to": 17.9,
+   "name": "Balogun Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 133772447,
+   "from": 0.0,
+   "to": 114.0,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133772449,
+   "from": 0.0,
+   "to": 220.4,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133772451,
+   "from": 0.0,
+   "to": 229.2,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133772455,
+   "from": 0.0,
+   "to": 345.1,
+   "name": "Nnamdi Azikiwe Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 133772464,
+   "from": 0.0,
+   "to": 56.1,
+   "name": "Nnamdi Azikiwe Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 133772467,
+   "from": 0.0,
+   "to": 94.2,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133772469,
+   "from": 0.0,
+   "to": 132.3,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133772471,
+   "from": 0.0,
+   "to": 149.3,
+   "name": "",
+   "highway": "primary"
+  },
+  {
+   "way": 133772477,
+   "from": 0.0,
+   "to": 354.1,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133772480,
+   "from": 0.0,
+   "to": 220.1,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133772482,
+   "from": 0.0,
+   "to": 71.4,
+   "name": "Nnamdi Azikiwe Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 133781033,
+   "from": 0.0,
+   "to": 495.2,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133781036,
+   "from": 0.0,
+   "to": 50.8,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133781048,
+   "from": 0.0,
+   "to": 202.7,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133781054,
+   "from": 0.0,
+   "to": 60.2,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133781055,
+   "from": 0.0,
+   "to": 167.5,
+   "name": "Obalende Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 133781058,
+   "from": 0.0,
+   "to": 224.6,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133781060,
+   "from": 0.0,
+   "to": 216.1,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133781061,
+   "from": 0.0,
+   "to": 96.9,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133781062,
+   "from": 0.0,
+   "to": 200.9,
+   "name": "",
+   "highway": "secondary"
+  },
+  {
+   "way": 133781063,
+   "from": 0.0,
+   "to": 195.5,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 133795072,
+   "from": 2204.5,
+   "to": 3058.5,
+   "name": "Eko Bridge",
+   "highway": "motorway"
+  },
+  {
+   "way": 134222253,
+   "from": 9060.6,
+   "to": 9548.0,
+   "name": "Third Mainland Bridge",
+   "highway": "motorway"
+  },
+  {
+   "way": 215113163,
+   "from": 0.0,
+   "to": 1932.5,
+   "name": "Old Marina Street",
+   "highway": "primary"
+  },
+  {
+   "way": 215113165,
+   "from": 0.0,
+   "to": 38.2,
+   "name": "Old Marina Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 215113169,
+   "from": 0.0,
+   "to": 80.6,
+   "name": "Issa Williams Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 215113171,
+   "from": 0.0,
+   "to": 72.9,
+   "name": "Old Marina Street",
+   "highway": "primary"
+  },
+  {
+   "way": 215113173,
+   "from": 0.0,
+   "to": 86.1,
+   "name": "Balogun Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 215118920,
+   "from": 0.0,
+   "to": 250.2,
+   "name": "Third Axial Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 215118921,
+   "from": 0.0,
+   "to": 119.8,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 215118922,
+   "from": 0.0,
+   "to": 222.8,
+   "name": "Idumagbo Avenue",
+   "highway": "secondary"
+  },
+  {
+   "way": 215118923,
+   "from": 0.0,
+   "to": 2423.9,
+   "name": "New Marina Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 215118924,
+   "from": 0.0,
+   "to": 469.1,
+   "name": "Ring Road",
+   "highway": "primary"
+  },
+  {
+   "way": 215135595,
+   "from": 0.0,
+   "to": 141.4,
+   "name": "",
+   "highway": "secondary_link"
+  },
+  {
+   "way": 215135598,
+   "from": 0.0,
+   "to": 99.6,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 215135600,
+   "from": 0.0,
+   "to": 80.8,
+   "name": "",
+   "highway": "secondary"
+  },
+  {
+   "way": 215135600,
+   "from": 150.2,
+   "to": 183.6,
+   "name": "",
+   "highway": "secondary"
+  },
+  {
+   "way": 215397527,
+   "from": 0.0,
+   "to": 30.5,
+   "name": "Obalende Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 215397528,
+   "from": 0.0,
+   "to": 37.9,
+   "name": "Obalende Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 215397529,
+   "from": 0.0,
+   "to": 45.8,
+   "name": "",
+   "highway": "secondary"
+  },
+  {
+   "way": 215397532,
+   "from": 0.0,
+   "to": 140.2,
+   "name": "",
+   "highway": "secondary"
+  },
+  {
+   "way": 215397533,
+   "from": 0.0,
+   "to": 310.4,
+   "name": "Ikoyi Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 215492885,
+   "from": 0.0,
+   "to": 223.9,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 215492887,
+   "from": 0.0,
+   "to": 46.4,
+   "name": "Osborne Road",
+   "highway": "primary"
+  },
+  {
+   "way": 215492889,
+   "from": 0.0,
+   "to": 314.9,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 215573633,
+   "from": 0.0,
+   "to": 39.6,
+   "name": "",
+   "highway": "secondary"
+  },
+  {
+   "way": 215573634,
+   "from": 0.0,
+   "to": 48.0,
+   "name": "",
+   "highway": "unclassified"
+  },
+  {
+   "way": 215573635,
+   "from": 0.0,
+   "to": 34.2,
+   "name": "",
+   "highway": "secondary"
+  },
+  {
+   "way": 215573636,
+   "from": 0.0,
+   "to": 1519.5,
+   "name": "Ring Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 215573640,
+   "from": 0.0,
+   "to": 149.6,
+   "name": "",
+   "highway": "secondary"
+  },
+  {
+   "way": 264916646,
+   "from": 0.0,
+   "to": 617.2,
+   "name": "Nnamdi Azikiwe Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 328558520,
+   "from": 0.0,
+   "to": 613.4,
+   "name": "Ring Road",
+   "highway": "primary"
+  },
+  {
+   "way": 328558523,
+   "from": 0.0,
+   "to": 217.1,
+   "name": "Ring Road",
+   "highway": "primary"
+  },
+  {
+   "way": 328558525,
+   "from": 0.0,
+   "to": 219.8,
+   "name": "Ring Road",
+   "highway": "primary"
+  },
+  {
+   "way": 328558526,
+   "from": 0.0,
+   "to": 1049.7,
+   "name": "Adeniji Adele Road",
+   "highway": "primary"
+  },
+  {
+   "way": 328558538,
+   "from": 0.0,
+   "to": 300.9,
+   "name": "Carter Bridge",
+   "highway": "secondary"
+  },
+  {
+   "way": 328558539,
+   "from": 0.0,
+   "to": 130.0,
+   "name": "Carter Bridge",
+   "highway": "primary"
+  },
+  {
+   "way": 328558540,
+   "from": 0.0,
+   "to": 284.1,
+   "name": "Ring Road",
+   "highway": "primary"
+  },
+  {
+   "way": 328558542,
+   "from": 0.0,
+   "to": 123.7,
+   "name": "Marina Road",
+   "highway": "primary"
+  },
+  {
+   "way": 328558543,
+   "from": 365.8,
+   "to": 787.8,
+   "name": "Broad Street",
+   "highway": "primary"
+  },
+  {
+   "way": 507242118,
+   "from": 0.0,
+   "to": 46.2,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 507242121,
+   "from": 0.0,
+   "to": 34.1,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 507242126,
+   "from": 0.0,
+   "to": 31.7,
+   "name": "Osborne Road",
+   "highway": "primary"
+  },
+  {
+   "way": 507242131,
+   "from": 0.0,
+   "to": 32.2,
+   "name": "Osborne Road",
+   "highway": "primary"
+  },
+  {
+   "way": 507242135,
+   "from": 0.0,
+   "to": 33.6,
+   "name": "Osborne Road",
+   "highway": "primary"
+  },
+  {
+   "way": 507242140,
+   "from": 0.0,
+   "to": 32.8,
+   "name": "Osborne Road",
+   "highway": "primary"
+  },
+  {
+   "way": 507242145,
+   "from": 0.0,
+   "to": 33.0,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 507242149,
+   "from": 0.0,
+   "to": 47.5,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 530737585,
+   "from": 0.0,
+   "to": 130.3,
+   "name": "Balogun Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 530737589,
+   "from": 0.0,
+   "to": 126.3,
+   "name": "Balogun Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 530737591,
+   "from": 0.0,
+   "to": 657.3,
+   "name": "Balogun Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 530737593,
+   "from": 0.0,
+   "to": 25.9,
+   "name": "Ali Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 544228973,
+   "from": 0.0,
+   "to": 65.0,
+   "name": "",
+   "highway": "primary_link"
+  },
+  {
+   "way": 544228975,
+   "from": 0.0,
+   "to": 52.9,
+   "name": "Tafawa Balewa Square",
+   "highway": "primary"
+  },
+  {
+   "way": 559174570,
+   "from": 0.0,
+   "to": 571.4,
+   "name": "Ring Road",
+   "highway": "primary"
+  },
+  {
+   "way": 559174571,
+   "from": 0.0,
+   "to": 153.7,
+   "name": "",
+   "highway": "primary"
+  },
+  {
+   "way": 586645793,
+   "from": 0.0,
+   "to": 119.3,
+   "name": "Simpson Street",
+   "highway": "primary"
+  },
+  {
+   "way": 586645794,
+   "from": 0.0,
+   "to": 90.7,
+   "name": "",
+   "highway": "primary"
+  },
+  {
+   "way": 586645795,
+   "from": 0.0,
+   "to": 115.3,
+   "name": "Simpson Street",
+   "highway": "residential"
+  },
+  {
+   "way": 598412504,
+   "from": 0.0,
+   "to": 54.4,
+   "name": "Obalende Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 598412505,
+   "from": 0.0,
+   "to": 26.9,
+   "name": "Obalende Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 598412506,
+   "from": 0.0,
+   "to": 73.4,
+   "name": "Obalende Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 598412507,
+   "from": 0.0,
+   "to": 27.3,
+   "name": "Obalende Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 598412510,
+   "from": 0.0,
+   "to": 46.0,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 598412511,
+   "from": 0.0,
+   "to": 225.0,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 598412512,
+   "from": 0.0,
+   "to": 50.4,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 640507513,
+   "from": 0.0,
+   "to": 569.7,
+   "name": "Ring Road",
+   "highway": "primary"
+  },
+  {
+   "way": 740626968,
+   "from": 0.0,
+   "to": 342.5,
+   "name": "Massey Bamgboshe Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 740626971,
+   "from": 0.0,
+   "to": 454.4,
+   "name": "Igbosere Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 740626972,
+   "from": 0.0,
+   "to": 1165.9,
+   "name": "Bamgboshe Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 752842530,
+   "from": 0.0,
+   "to": 165.4,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 832537712,
+   "from": 0.0,
+   "to": 36.3,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 1061539536,
+   "from": 0.0,
+   "to": 35.3,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 1061543655,
+   "from": 0.0,
+   "to": 38.0,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 1061543656,
+   "from": 0.0,
+   "to": 14.5,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 1061543659,
+   "from": 0.0,
+   "to": 106.6,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 1061543660,
+   "from": 0.0,
+   "to": 156.0,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 1064180918,
+   "from": 86.0,
+   "to": 824.9,
+   "name": "Osborne Road",
+   "highway": "primary"
+  },
+  {
+   "way": 1067200369,
+   "from": 0.0,
+   "to": 109.0,
+   "name": "Ahmadu Bello Way",
+   "highway": "trunk"
+  },
+  {
+   "way": 1113603142,
+   "from": 0.0,
+   "to": 418.6,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 1113603144,
+   "from": 257.3,
+   "to": 713.6,
+   "name": "Awolowo Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 1192332074,
+   "from": 0.0,
+   "to": 25.0,
+   "name": "Dolphin Exit Gate",
+   "highway": "residential"
+  },
+  {
+   "way": 1207723671,
+   "from": 0.0,
+   "to": 30.4,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 1323096801,
+   "from": 0.0,
+   "to": 162.5,
+   "name": "New Marina Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 1323096802,
+   "from": 0.0,
+   "to": 23.6,
+   "name": "New Marina Road",
+   "highway": "motorway"
+  },
+  {
+   "way": 1353974308,
+   "from": 0.0,
+   "to": 50.3,
+   "name": "Campbell Street",
+   "highway": "primary"
+  },
+  {
+   "way": 1353974311,
+   "from": 0.0,
+   "to": 82.3,
+   "name": "Moloney Street",
+   "highway": "secondary"
+  },
+  {
+   "way": 1480490431,
+   "from": 0.0,
+   "to": 81.8,
+   "name": "Obalende Road",
+   "highway": "secondary"
+  },
+  {
+   "way": 1581233292,
+   "from": 0.0,
+   "to": 326.6,
+   "name": "",
+   "highway": "motorway_link"
+  },
+  {
+   "way": 1581235109,
+   "from": 0.0,
+   "to": 64.1,
+   "name": "",
+   "highway": "motorway_link"
+  }
+ ],
+ "ends": [
+  {
+   "lat": 6.4667684,
+   "lon": 3.3917938
+  },
+  {
+   "lat": 6.4667792,
+   "lon": 3.3915929
+  },
+  {
+   "lat": 6.4666734,
+   "lon": 3.378826
+  },
+  {
+   "lat": 6.4665961,
+   "lon": 3.3787316
+  },
+  {
+   "lat": 6.4407379,
+   "lon": 3.4029922
+  },
+  {
+   "lat": 6.4418215,
+   "lon": 3.4016016
+  },
+  {
+   "lat": 6.4520236,
+   "lon": 3.4131961
+  },
+  {
+   "lat": 6.4519645,
+   "lon": 3.4130185
+  },
+  {
+   "lat": 6.4425319,
+   "lon": 3.4128549
+  },
+  {
+   "lat": 6.442594,
+   "lon": 3.4128755
+  },
+  {
+   "lat": 6.4619196,
+   "lon": 3.4167463
+  },
+  {
+   "lat": 6.4619659,
+   "lon": 3.4166224
+  },
+  {
+   "lat": 6.4614735,
+   "lon": 3.4162022
+  },
+  {
+   "lat": 6.4667044,
+   "lon": 3.3849464
+  },
+  {
+   "lat": 6.46675,
+   "lon": 3.3850739
+  }
+ ],
+ "length_m": 57480.0
+}

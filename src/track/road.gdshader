@@ -1,5 +1,5 @@
-// The racing surface: asphalt with aggregate grain, rubbered-in wheel tracks,
-// lane lines, kerbs, the start/finish line and the grid boxes.
+// Road surfaces: asphalt with aggregate grain, rubbered-in wheel tracks and
+// lane lines; on the circuit also kerbs, the start/finish line and the grid.
 //   UV.x   metres right of the centre line     UV.y   metres from the line
 //   UV2.x  half the road's width (the surface runs on past it, under the barriers)
 //   UV2.y  lane count
@@ -7,6 +7,7 @@
 shader_type spatial;
 
 uniform float lap_length = 9000.0;
+uniform bool circuit = true;        // off for the other painted roads: no kerbs, line or grid
 uniform sampler2D grain : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grain_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 asphalt : source_color = vec3(0.20, 0.20, 0.21);
@@ -58,19 +59,19 @@ void fragment() {
 	float normal_depth = mix(0.3, 0.15, m);
 
 	float kerb = COLOR.r * step(u, -hw + 1.1) + COLOR.g * step(hw - 1.1, u);
-	if (kerb > 0.5) {
+	if (circuit && kerb > 0.5) {
 		col = mix(kerb_red, paint, step(0.5, fract(s / 2.4))) * paint_wear;
 		rough = 0.5;
 		normal_depth = 0.3;
 	}
 
-	if (s < 1.6) {                                                      // chequered line
+	if (circuit && s < 1.6) {                                           // chequered line
 		col = mix(vec3(0.03), paint, mod(floor(u / 0.8) + floor(s / 0.8), 2.0)) * paint_wear;
 		rough = 0.55;
 	}
 
 	float back = lap_length - s;                                        // the grid, behind it
-	if (back > 4.0 && back < 60.0) {
+	if (circuit && back > 4.0 && back < 60.0) {
 		float slot = floor((back - 4.0) / 8.0);
 		float cx = (mod(slot, 2.0) < 0.5 ? 1.0 : -1.0) * hw * 0.45;
 		float db = back - (4.0 + slot * 8.0);
