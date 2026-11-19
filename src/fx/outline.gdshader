@@ -10,7 +10,8 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_dis
 uniform sampler2D normal_texture : hint_normal_roughness_texture, filter_nearest, repeat_disable;
 
 uniform vec3 line_color : source_color = vec3(0.07, 0.05, 0.09);
-uniform float thickness = 1.25;             // pixels
+uniform float thickness = 1.25;             // pixels at reference_height
+uniform float reference_height = 720.0;     // lines keep the same weight at any resolution
 uniform float depth_sensitivity = 0.12;     // relative depth jump that counts as an edge
 uniform float normal_sensitivity = 0.35;    // 1 - cos(angle) between neighbouring normals
 uniform float fade_start = 150.0;           // metres
@@ -26,7 +27,7 @@ vec3 view_normal(vec2 uv) {
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
-	vec2 px = thickness / VIEWPORT_SIZE;
+	vec2 px = thickness * (VIEWPORT_SIZE.y / reference_height) / VIEWPORT_SIZE;
 	vec2 dx = vec2(px.x, 0.0);
 	vec2 dy = vec2(0.0, px.y);
 

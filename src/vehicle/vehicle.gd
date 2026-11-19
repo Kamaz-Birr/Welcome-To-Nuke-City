@@ -90,6 +90,8 @@ var throttle_input := 0.0
 var brake_input := 0.0
 var steer_input := 0.0
 var handbrake_input := 0.0
+## Keyboard and pad shaping for the fields above (only used when player_controlled).
+var controls := DriverInput.new()
 
 # Telemetry, read-only from outside.
 var wheels: Array[Wheel] = []
@@ -98,6 +100,7 @@ var gear := 1                ## -1 reverse, 1.. forward
 var forward_speed := 0.0     ## m/s along the car's heading
 var acceleration := Vector3.ZERO   ## smoothed, car space, m/s²
 var traction_cut := 0.0      ## how much throttle traction control is taking away
+var jolt := 0.0              ## unsmoothed acceleration this tick, m/s² (bumps and crashes)
 
 var _query := PhysicsRayQueryParameters3D.new()
 var _wheelbase := 2.45
@@ -107,6 +110,10 @@ var _shift_timer := 0.0
 var _reverse_timer := 0.0
 var _last_velocity := Vector3.ZERO
 var _reset_requested := false
+## Where reset() puts the car, given where it is now. Unset, it stands the car
+## back on its wheels where it is, a metre up; a circuit sets it to put the
+## car back on the racing line, facing the right way.
+var reset_target: Callable
 
 
 func _ready() -> void:
@@ -148,6 +155,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	forward_speed = v.dot(-xf.basis.z)
 	var accel := xf.basis.inverse() * ((v - _last_velocity) / dt)
 	acceleration = acceleration.lerp(accel, 0.1)
+	jolt = accel.length()
 	_last_velocity = v
 
 	_sense_ground(state, xf, up)
@@ -255,16 +263,11 @@ func _transform_in_car(node: Node3D) -> Transform3D:
 
 
 func _read_player_input(dt: float) -> void:
-	var throttle := Input.get_action_strength(&"throttle")
-	var brake := Input.get_action_strength(&"brake")
-	var steer := Input.get_axis(&"steer_left", &"steer_right")
-	throttle_input = move_toward(throttle_input, throttle, dt * 6.0)
-	brake_input = move_toward(brake_input, brake, dt * 8.0)
-	# Wind the lock on gently and let it come back faster, so keyboard
-	# steering arrives as a smooth input rather than a step.
-	var rate := 3.5 if absf(steer) > absf(steer_input) else 6.0
-	steer_input = move_toward(steer_input, steer, dt * rate)
-	handbrake_input = Input.get_action_strength(&"handbrake")
+	controls.update(dt, Gamepad.using_pad)
+	throttle_input = controls.throttle
+	brake_input = controls.brake
+	steer_input = controls.steer
+	handbrake_input = controls.handbrake
 	if Input.is_action_just_pressed(&"reset_car"):
 		reset()
 
@@ -529,15 +532,19 @@ func _update_wheel_visuals(dt: float) -> void:
 
 func _apply_reset(state: PhysicsDirectBodyState3D) -> void:
 	_reset_requested = false
-	var heading := -state.transform.basis.z
-	heading.y = 0.0
-	if heading.length_squared() < 0.01:
-		heading = Vector3.FORWARD
-	var basis := Basis.looking_at(heading.normalized(), Vector3.UP)
-	state.transform = Transform3D(basis, state.transform.origin + Vector3.UP)
+	if reset_target.is_valid():
+		state.transform = reset_target.call(state.transform)
+	else:
+		var heading := -state.transform.basis.z
+		heading.y = 0.0
+		if heading.length_squared() < 0.01:
+			heading = Vector3.FORWARD
+		var basis := Basis.looking_at(heading.normalized(), Vector3.UP)
+		state.transform = Transform3D(basis, state.transform.origin + Vector3.UP)
 	state.linear_velocity = Vector3.ZERO
 	state.angular_velocity = Vector3.ZERO
 	_last_velocity = Vector3.ZERO
+	jolt = 0.0
 	for w in wheels:
 		w.omega = 0.0
 		w.grounded = false

@@ -8,6 +8,8 @@ extends Node3D
 ##   --showcase         fixed camera looking at the parked car
 ##   --shot=<file.png>  save a screenshot and quit
 ##   --shot-frame=<n>   frame to capture (default 240)
+##   --window=<WxH>     start in a window of that size instead of fullscreen
+##                      (Godot's own --windowed can't override exclusive fullscreen)
 
 const CONE_ORANGE := Color("ff6a13")
 const CITY_COLOURS: Array[Color] = [
@@ -20,6 +22,7 @@ const PROPS_LAYER := 4
 @onready var car: Vehicle = $NukeHatch
 @onready var camera: ChaseCamera = $ChaseCamera
 @onready var gauges: Gauges = $HUD/Gauges
+@onready var rumble: PadRumble = $PadRumble
 
 var _args := {}
 var _frame := 0
@@ -28,9 +31,12 @@ var _materials := {}
 
 func _ready() -> void:
 	_args = _parse_args()
+	if _args.has("window"):
+		_open_window(_args["window"])
 	camera.target = car
 	car.was_reset.connect(camera.snap)
 	gauges.vehicle = car
+	rumble.vehicle = car
 	_build_sign()
 	_build_distance_boards()
 	_build_slalom()
@@ -58,6 +64,14 @@ func _process(_delta: float) -> void:
 		get_viewport().get_texture().get_image().save_png(path)
 		print("screenshot: ", path)
 		get_tree().quit()
+
+
+func _open_window(spec: String) -> void:
+	var dims := spec.split("x")
+	if dims.size() != 2 or not dims[0].is_valid_int() or not dims[1].is_valid_int():
+		push_warning("--window wants WIDTHxHEIGHT, e.g. --window=1280x720")
+		return
+	ScreenMode.go_windowed(Vector2i(dims[0].to_int(), dims[1].to_int()))
 
 
 func _parse_args() -> Dictionary:

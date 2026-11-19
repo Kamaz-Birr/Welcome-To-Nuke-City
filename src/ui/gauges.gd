@@ -2,27 +2,54 @@ class_name Gauges
 extends Control
 ## Tachometer, speed and gear in the bottom-right corner, and a telemetry
 ## readout of what each tire is doing (toggle with F1 / Back).
+##
+## The controls hint along the bottom follows whatever was touched last:
+## keyboard keys, or Xbox pad buttons in their own colours.
 
 const MAX_RPM := 8000.0
 const ACCENT := Color(1.0, 0.76, 0.0)
 const PANEL := Color(0.06, 0.05, 0.09, 0.82)
+const TOAST_SECONDS := 3.0
+
+## [glyph, what it does]. One-letter glyphs are drawn as coloured face buttons.
+const KEY_HINT: Array = [
+	["W/S", "throttle · brake"], ["A/D", "steer"], ["Space", "handbrake"],
+	["R", "reset"], ["C", "look back"], ["F1", "telemetry"],
+]
+const PAD_HINT: Array = [
+	["RT", "throttle"], ["LT", "brake"], ["LS", "steer"], ["B", "handbrake"],
+	["Y", "reset"], ["RS", "look · click to look back"], ["Back", "telemetry"],
+]
+## The colours printed on an Xbox 360 pad's face buttons.
+const FACE_BUTTONS := {
+	"A": Color("5dbb3a"), "B": Color("e2372b"), "X": Color("2c7fd6"), "Y": Color("f5b800"),
+}
 
 var vehicle: Vehicle
 var show_telemetry := false
 
 var _mono: SystemFont
+var _toast := ""
+var _toast_left := 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mono = SystemFont.new()
 	_mono.font_names = PackedStringArray(["Consolas", "Cascadia Mono", "monospace"])
+	Gamepad.message.connect(_on_gamepad_message)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if Input.is_action_just_pressed(&"toggle_telemetry"):
 		show_telemetry = not show_telemetry
+	_toast_left = maxf(_toast_left - delta, 0.0)
 	queue_redraw()
+
+
+func _on_gamepad_message(text: String) -> void:
+	_toast = text
+	_toast_left = TOAST_SECONDS
 
 
 func _draw() -> void:
@@ -32,11 +59,63 @@ func _draw() -> void:
 	if show_telemetry:
 		_draw_telemetry(Vector2(20.0, 20.0))
 	else:
-		var font := get_theme_default_font()
-		var hint := "W/S throttle · brake    A/D steer    Space handbrake    R reset    F1 telemetry"
-		var hint_size := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
-		draw_rect(Rect2(Vector2(12.0, size.y - 40.0), hint_size + Vector2(18.0, 12.0)), PANEL)
-		draw_string(font, Vector2(21.0, size.y - 22.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.85))
+		var keys := KEY_HINT + [["Alt+Enter", "window" if ScreenMode.is_fullscreen() else "fullscreen"]]
+		_draw_hint(PAD_HINT if Gamepad.using_pad else keys)
+	if _toast_left > 0.0:
+		_draw_toast()
+
+
+func _draw_hint(items: Array) -> void:
+	const FONT_SIZE := 15
+	const GAP := 22.0
+	var font := get_theme_default_font()
+	var white := Color(1, 1, 1, 0.85)
+	var widths: Array[float] = []
+	var total := 0.0
+	for item: Array in items:
+		var w := _glyph_width(font, item[0]) + 6.0 + font.get_string_size(item[1], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+		widths.append(w)
+		total += w + GAP
+	total -= GAP
+	var baseline := size.y - 22.0
+	draw_rect(Rect2(Vector2(12.0, size.y - 42.0), Vector2(total + 20.0, 32.0)), PANEL)
+	var x := 22.0
+	for i in items.size():
+		var glyph_w := _draw_glyph(font, items[i][0], Vector2(x, baseline))
+		draw_string(font, Vector2(x + glyph_w + 6.0, baseline), items[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, white)
+		x += widths[i] + GAP
+
+
+func _glyph_width(font: Font, glyph: String) -> float:
+	if FACE_BUTTONS.has(glyph):
+		return 20.0
+	return font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 12.0
+
+
+## Draws a key cap or pad button at the baseline and returns its width.
+func _draw_glyph(font: Font, glyph: String, baseline: Vector2) -> float:
+	var w := _glyph_width(font, glyph)
+	if FACE_BUTTONS.has(glyph):
+		var c := baseline + Vector2(10.0, -5.0)
+		draw_circle(c, 10.0, FACE_BUTTONS[glyph])
+		draw_string(font, c + Vector2(-10.0, 5.0), glyph, HORIZONTAL_ALIGNMENT_CENTER, 20.0, 14, Color(0.05, 0.05, 0.05))
+	else:
+		var r := Rect2(baseline + Vector2(0.0, -16.0), Vector2(w, 21.0))
+		draw_rect(r, Color(1, 1, 1, 0.14))
+		draw_rect(r, Color(1, 1, 1, 0.45), false, 1.0)
+		draw_string(font, baseline + Vector2(0.0, -1.0), glyph, HORIZONTAL_ALIGNMENT_CENTER, w, 13, Color.WHITE)
+	return w
+
+
+func _draw_toast() -> void:
+	var font := get_theme_default_font()
+	var text_size := font.get_string_size(_toast, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
+	var alpha := clampf(_toast_left / 0.4, 0.0, 1.0)
+	var box := Rect2(Vector2((size.x - text_size.x) * 0.5 - 16.0, 24.0), text_size + Vector2(32.0, 18.0))
+	draw_rect(box, Color(PANEL, PANEL.a * alpha))
+	draw_rect(Rect2(box.position, Vector2(4.0, box.size.y)), Color(ACCENT, alpha))
+	draw_string(font, box.position + Vector2(16.0, 9.0 + text_size.y * 0.78), _toast,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, alpha))
 
 
 func _draw_tach(c: Vector2, r: float) -> void:
@@ -77,12 +156,26 @@ func _outlined(font: Font, pos: Vector2, text: String, width: float, font_size: 
 	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, color)
 
 
+## Raw stick and trigger readings next to what the car gets, for checking
+## a pad's deadzone and drift.
+func _pad_line() -> String:
+	var d := Gamepad.active_device
+	if d < 0:
+		return "pad  none connected"
+	return "pad %d %s  LX %+.3f  LT %.2f RT %.2f  rumble L %.2f R %.2f" % [
+		d, "in use" if Gamepad.using_pad else "idle  ",
+		Input.get_joy_axis(d, JOY_AXIS_LEFT_X),
+		Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT), Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT),
+		Gamepad.rumble_strong, Gamepad.rumble_weak]
+
+
 func _draw_telemetry(origin: Vector2) -> void:
 	var v := vehicle
 	var lines: Array[String] = [
 		"speed %6.1f km/h   gear %s   rpm %5d" % [v.speed_kmh(), v.gear_label(), roundi(v.engine_rpm)],
 		"throttle %.2f  brake %.2f  steer %+.2f  hand %.2f" % [v.throttle_input, v.brake_input, v.steer_input, v.handbrake_input],
 		"lateral %+.2f g   longitudinal %+.2f g   TCS cut %3d%%" % [v.lateral_g(), v.longitudinal_g(), roundi(v.traction_cut * 100.0)],
+		_pad_line(),
 		"",
 		"wheel   load N   slip ratio  slip angle  omega",
 	]

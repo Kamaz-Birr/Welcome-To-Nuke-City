@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://src/camera/chase_camera.gd" id="4_camera"]
 [ext_resource type="Shader" path="res://src/fx/outline.gdshader" id="5_outline"]
 [ext_resource type="Script" path="res://src/ui/gauges.gd" id="6_gauges"]
+[ext_resource type="Script" path="res://src/input/pad_rumble.gd" id="7_rumble"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.16, 0.38, 0.66, 1)
@@ -86,6 +87,9 @@ script = ExtResource("4_camera")
 cast_shadow = 0
 extra_cull_margin = 16384.0
 mesh = SubResource("QuadMesh_outline")
+
+[node name="PadRumble" type="Node" parent="."]
+script = ExtResource("7_rumble")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 

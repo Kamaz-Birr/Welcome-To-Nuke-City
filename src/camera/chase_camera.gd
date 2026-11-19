@@ -6,6 +6,9 @@ extends Camera3D
 ## direction of travel when the car slides, so a drift reads as a drift.
 ## Only the yaw is smoothed; the distance to the car is fixed, so the camera
 ## never drops back at speed.
+##
+## The right stick swings the view around the car and springs back when let
+## go; clicking it (or holding C) looks straight back.
 
 @export var distance := 5.8
 @export var height := 1.8
@@ -16,6 +19,9 @@ extends Camera3D
 @export var base_fov := 66.0
 @export var top_speed_fov := 82.0
 @export var fov_full_speed := 70.0   ## m/s
+## How far a full right stick swings the view.
+@export var look_max_deg := 120.0
+@export var look_sharpness := 9.0
 
 var target: Vehicle:
 	set(value):
@@ -24,6 +30,13 @@ var target: Vehicle:
 
 var _yaw := 0.0
 var _snap := true
+var _look := 0.0          ## radians, positive looks to the right
+var _looking_back := false
+
+
+## Where the view is pointing relative to the follow direction, in radians.
+func look_angle() -> float:
+	return _look
 
 
 func _ready() -> void:
@@ -54,8 +67,21 @@ func _process(delta: float) -> void:
 		_snap = false
 	else:
 		_yaw = lerp_angle(_yaw, desired_yaw, 1.0 - exp(-yaw_sharpness * delta))
-	var dir := Vector3(sin(_yaw), 0.0, cos(_yaw))
+	_update_look(delta)
+	var view_yaw := _yaw - _look   # yaw grows to the left
+	var dir := Vector3(sin(view_yaw), 0.0, cos(view_yaw))
 	global_position = xf.origin - dir * distance + Vector3.UP * height
 	look_at(xf.origin + Vector3.UP * look_height, Vector3.UP)
 	var speed := target.linear_velocity.length()
 	fov = lerpf(base_fov, top_speed_fov, clampf(speed / fov_full_speed, 0.0, 1.0))
+
+
+func _update_look(delta: float) -> void:
+	var back := Input.is_action_pressed(&"look_back")
+	var want := PI if back else Input.get_axis(&"look_left", &"look_right") * deg_to_rad(look_max_deg)
+	if back != _looking_back:
+		# Looking back is a glance, so it cuts rather than swings.
+		_looking_back = back
+		_look = want
+	else:
+		_look = lerpf(_look, want, 1.0 - exp(-look_sharpness * delta))
