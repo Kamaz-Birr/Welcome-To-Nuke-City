@@ -54,7 +54,8 @@ func _physics_process(dt: float) -> void:
 	if v.any_abs_active():
 		# A 14 Hz flutter, about what you feel through a pedal.
 		abs_buzz = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.001 * TAU * 14.0)
-	var limiter := 1.0 if v.engine_rpm >= v.limiter_rpm - 60.0 and v.throttle_input > 0.5 else 0.0
+	var pedal := v.reverse_input if v.gear < 0 else v.throttle_input
+	var limiter := 1.0 if v.engine_rpm >= v.limiter_rpm - 60.0 and pedal > 0.5 else 0.0
 
 	_impact = maxf(_impact - impact_decay * dt, _ramp(v.jolt / 9.81, impact_g))
 

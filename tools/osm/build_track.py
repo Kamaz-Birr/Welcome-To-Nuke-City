@@ -267,6 +267,25 @@ def track_sample(x, z):
     return best_i, math.sqrt(best_d)
 
 
+def circuit_y(x, z, i=None):
+    """Height of the circuit's centre line beside (x, z), between the two
+    samples either side of it rather than at the nearest one: on a ramp the
+    nearest can be a few centimetres off, which is enough to put another road
+    through the circuit's surface."""
+    if i is None:
+        i, _ = track_sample(x, z)
+    best_y, best_d = Y[i], 1e18
+    for j in ((i - 1) % N, (i + 1) % N):
+        ax, az, bx, bz = X[i], Z[i], X[j], Z[j]
+        L2 = (bx - ax) ** 2 + (bz - az) ** 2
+        f = min(max(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / max(L2, 1e-9), 0.0), 1.0)
+        px, pz = ax + (bx - ax) * f, az + (bz - az) * f
+        d = (x - px) ** 2 + (z - pz) ** 2
+        if d < best_d:
+            best_d, best_y = d, Y[i] + (Y[j] - Y[i]) * f
+    return float(best_y)
+
+
 def on_circuit(x, y, z, extra=REACH + 0.3):
     """Inside the circuit's road and barriers, at a height where it would meet it."""
     i, d = track_sample(x, z)
@@ -316,7 +335,7 @@ for idx, e in enumerate(net.edges):
         if i < 0 or abs(Hh[k] - Y[i]) > SAME_LEVEL:
             continue
         w = float(np.clip(1.0 - (d - width[i] * 0.5) / 25.0, 0.0, 1.0))
-        Hh[k] = Hh[k] * (1 - w) + (Y[i] - 0.02) * w
+        Hh[k] = Hh[k] * (1 - w) + circuit_y(P[k, 0], P[k, 1], i) * w
     tags = ways[Wy[len(Wy) // 2]]["tags"]
     branches.append(dict(edge=idx, P=P, H=Hh, half=Wd, lanes=Ln, ways=Wy,
                          name=tags.get("name") or tags["highway"].replace("_", " "),
@@ -437,55 +456,74 @@ def on_any_road(x, z, margin, y=None, exclude=None):
     return len(j) > 0
 
 
-# barriers along the circuit: open only where a road leaves it
-walls = np.full(N, 3, int)                 # bit 1: left barrier, bit 2: right barrier
-for i in range(N):
-    for bit, side in ((1, -1.0), (2, 1.0)):
-        reach = width[i] * 0.5 + WALL_GAP
-        wx, wz = X[i] + right[i, 0] * side * reach, Z[i] + right[i, 1] * side * reach
-        j = roads_at(wx, wz, 0.2)
-        j = j[(all_id[j] >= 0) & all_mouth[j] & (np.abs(all_y[j] - Y[i]) < SAME_LEVEL)]
-        if len(j):
-            walls[i] &= ~bit
-gaps = int(((walls & 1) == 0).sum() + ((walls & 2) == 0).sum())
-print(f"circuit barriers: open for {gaps * STEP:.0f} m where {sum(1 for b in barricades if b['t'] == 1)} "
-      f"roads leave it (each closed by a breakable barricade)")
-
 # barriers along the other roads: everywhere but where another road meets them
 def over_circuit(p, out, reach, y):
     """The point reach metres out from p lies over the circuit's surface, and
-    higher than it but too low to be a deck the car passes under (a deck 3 m
-    up, 1 m thick, still clears the car's 1.45 m)."""
+    any higher than it but too low to be a deck the car passes under (a deck
+    3 m up, 1 m thick, still clears the car's 1.45 m). The other roads are
+    drawn a little under the circuit (track.gd), so level with it is fine."""
     q = p + out * reach
     i, d = track_sample(q[0], q[1])
     if i < 0 or d > width[i] * 0.5 + REACH + 0.2:
         return False
-    dy = y - Y[i]
-    return 0.05 < dy < 3.0
+    dy = y - circuit_y(q[0], q[1], i)
+    return 0.005 < dy < 3.0
+
+
+def covered_by_circuit(k, P, Hh, R2, half):
+    """Branch point k's whole width, out to the ends of its surface, lies on
+    the circuit's surface, so the circuit's road hides it."""
+    for side in (-1.0, 1.0):
+        q = P[k] + R2[k] * side * (half[k] + REACH)
+        if not on_circuit(q[0], Hh[k], q[1], extra=REACH - 0.1):
+            return False
+    return True
 
 
 roads_out = []
+piece_samples = []       # each piece's (x, z, height, reach) every point, for the layers below
+piece_branch = []        # which branch each piece is of
 trimmed_edges = 0
+filled = 0
+capped = 0
 for bi, br in enumerate(branches):
     P, Hh, half, T = br["P"], br["H"], br["half"], br["T"]
     R2 = np.stack([-T[:, 1], T[:, 0]], 1)
+    inside = br["inside"]
+    # Carry the surface on into the circuit's footprint for as long as any of
+    # it still reaches out past the circuit's edge, then one point further,
+    # so the two roads meet. A road that peels off at a shallow angle has its
+    # centre inside the footprint for a long way while its far side is
+    # already out past the circuit: cut at the centre, that side was a hole.
+    pieces = []
     for (k0, k1) in br["runs"]:
-        # carry the surface a point into the circuit's footprint so the two meet
-        a = max(k0 - 1, 0)
-        b = min(k1 + 1, len(P) - 1)
+        a = k0
+        while a > 0 and inside[a - 1] and not covered_by_circuit(a - 1, P, Hh, R2, half):
+            a -= 1
+        b = k1
+        while b < len(P) - 1 and inside[b + 1] and not covered_by_circuit(b + 1, P, Hh, R2, half):
+            b += 1
+        filled += (k0 - a) + (b - k1)
+        pieces.append([max(a - 1, 0), min(b + 1, len(P) - 1)])
+    merged = []
+    for a, b in sorted(pieces):
+        if merged and a <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    for a, b in merged:
         if b - a < 1:
             continue
-        pts, wl = [], []
+        pts, wl, samples = [], [], []
         Hh = Hh.copy()
-        for k in (a, b):
-            if br["inside"][k]:
-                # the point carried into the circuit's footprint tucks under its surface
-                i_, _ = track_sample(P[k, 0], P[k, 1])
-                Hh[k] = max(min(Hh[k], Y[i_] - 0.03), -0.03)   # under the circuit, never under the ground
         for k in range(a, b + 1):
-            flags = 0
+            if inside[k]:
+                # in the circuit's footprint: level with it, which track.gd
+                # draws just under its surface; never under the ground
+                Hh[k] = max(min(Hh[k], circuit_y(P[k, 0], P[k, 1])), 0.0)
+        for k in range(a, b + 1):
             sides = []
-            for bit, side in ((1, -1.0), (2, 1.0)):
+            for side in (-1.0, 1.0):
                 # The surface (which runs on under the barrier) must not lie over
                 # the circuit's any higher than it: a road climbing away beside
                 # the circuit would be a ramp under the car's wheels. Trim it.
@@ -501,20 +539,202 @@ for bi, br in enumerate(branches):
                     h_side = max(lo_ - REACH, 0.0)
                     trimmed_edges += 1
                 sides.append(h_side)
-                reach = h_side + WALL_GAP
-                wx, wz = P[k, 0] + R2[k, 0] * side * reach, P[k, 1] + R2[k, 1] * side * reach
-                if on_circuit(wx, Hh[k], wz, extra=REACH + 0.1):
-                    continue
-                if on_any_road(wx, wz, 0.3, y=Hh[k], exclude=bi):
-                    continue
-                flags |= bit
-            pts.extend([round(P[k, 0], 2), round(Hh[k], 2), round(P[k, 1], 2), round(sides[0], 2), round(sides[1], 2)])
-            wl.append(flags)
+            pts.extend([round(P[k, 0], 2), round(Hh[k], 3), round(P[k, 1], 2), round(sides[0], 2), round(sides[1], 2)])
+            wl.append((P[k].copy(), R2[k].copy(), Hh[k], list(sides)))
+            samples.append((P[k, 0], P[k, 1], Hh[k], max(sides) + REACH))
+        # An end in the circuit's footprint runs on a little further under it,
+        # past the end of its centre line by its half width: a road starting
+        # at a node in the middle of the circuit would otherwise begin with a
+        # square edge right at the node, and a road wider than the circuit
+        # would leave the corners either side of that edge open.
+        # The same goes for an end at a junction with the other painted roads:
+        # each road's square end leaves the corners between them open.
+        for k, sign, at_front in ((a, -1.0, True), (b, 1.0, False)):
+            at_junction = (k == 0 and not br["end_a"]) or (k == len(P) - 1 and not br["end_b"])
+            if not inside[k] and not at_junction:
+                continue
+            ext = max(half[k], 1.0) + REACH
+            cx, cz = P[k, 0] + T[k, 0] * sign * ext, P[k, 1] + T[k, 1] * sign * ext
+            ch = max(min(Hh[k], circuit_y(cx, cz)), 0.0) if inside[k] else Hh[k]
+            end_sides = pts[3:5] if at_front else pts[-2:]
+            cap = [round(cx, 2), round(ch, 3), round(cz, 2)] + end_sides
+            cap_flags = (np.array([cx, cz]), R2[k].copy(), ch, list(end_sides))
+            if at_front:
+                pts[0:0] = cap
+                wl.insert(0, cap_flags)
+            else:
+                pts.extend(cap)
+                wl.append(cap_flags)
+            samples.insert(0 if at_front else len(samples), (cx, cz, ch, max(cap[3], cap[4]) + REACH))
+            capped += 1
         roads_out.append({"name": br["name"], "k": br["rank"], "lanes": int(np.median(br["lanes"][a:b + 1])),
                           "p": pts, "walls": wl})
-print(f"other painted roads: {len(roads_out)} pieces ({trimmed_edges} edges trimmed off the circuit), "
+        piece_samples.append(np.array(samples))
+        piece_branch.append(bi)
+print(f"other painted roads: {len(roads_out)} pieces ({trimmed_edges} edges trimmed off the circuit, "
+      f"{filled * BRANCH_STEP:.0f} m carried on under it to meet it, {capped} ends run on under it), "
       f"{sum(len(r['walls']) for r in roads_out) * BRANCH_STEP / 1000:.1f} km; "
       f"{sum(1 for b in barricades if b['t'] == 0)} fixed barricades where the paint stops")
+
+# Layers: where two of the other roads lie over each other at the same height
+# (two carriageways a little wider than the gap between them, a slip road
+# joining, every junction) the one drawn on top must not swap with the other
+# from frame to frame. Each piece gets a layer, a step lower per layer
+# (track.gd), and pieces that overlap get different ones. Major roads first,
+# so they get the top layer.
+LAYERS = 5
+S_CELL = 20.0
+s_grid = defaultdict(list)
+for pi, smp in enumerate(piece_samples):
+    for x, z, _, _ in smp:
+        s_grid[(int(x // S_CELL), int(z // S_CELL))].append(pi)
+neighbours = defaultdict(set)
+for pi, smp in enumerate(piece_samples):
+    near = set()
+    for x, z, _, _ in smp:
+        cx, cz = int(x // S_CELL), int(z // S_CELL)
+        for gx in (cx - 1, cx, cx + 1):
+            for gz in (cz - 1, cz, cz + 1):
+                near.update(s_grid.get((gx, gz), ()))
+    near.discard(pi)
+    for pj in near:
+        if pj in neighbours[pi]:
+            continue
+        a, b = smp, piece_samples[pj]
+        d = np.hypot(a[:, None, 0] - b[None, :, 0], a[:, None, 1] - b[None, :, 1])
+        dy = np.abs(a[:, None, 2] - b[None, :, 2])
+        if np.any((d < a[:, None, 3] + b[None, :, 3]) & (dy < 0.5)):
+            neighbours[pi].add(pj)
+            neighbours[pj].add(pi)
+layer = {}
+clashes = 0
+for pi in sorted(range(len(roads_out)), key=lambda q: (roads_out[q]["k"], -len(piece_samples[q]))):
+    used = [0] * LAYERS
+    for pj in neighbours[pi]:
+        if pj in layer:
+            used[layer[pj]] += 1
+    free = [L for L in range(LAYERS) if used[L] == 0]
+    layer[pi] = free[0] if free else int(np.argmin(used))
+    clashes += 0 if free else 1
+for pi, r in enumerate(roads_out):
+    r["layer"] = layer[pi]
+# a barricade stands on the layer of the road it closes
+for b in barricades:
+    best, b["layer"] = 1e18, 0
+    for pi, smp in enumerate(piece_samples):
+        if piece_branch[pi] != b["road"]:
+            continue
+        d = float(np.min(np.hypot(smp[:, 0] - b["x"], smp[:, 1] - b["z"])))
+        if d < best:
+            best, b["layer"] = d, layer[pi]
+print(f"other painted roads overlapping one another: {sum(len(v) for v in neighbours.values()) // 2} pairs "
+      f"in {LAYERS} layers, {clashes} pieces sharing a layer with one they overlap")
+
+# Every quad of the other roads' surfaces as track.gd draws them, for "is
+# this point on another road?" asked of the surface itself: the centre-line
+# test (roads_at) takes a road at its full width, where it may have been
+# trimmed back off the circuit.
+Q_CELL = 10.0
+q_grid = defaultdict(list)
+for pi, r in enumerate(roads_out):
+    p = np.array(r["p"]).reshape(-1, 5)
+    xz = p[:, [0, 2]]
+    n_ = len(p)
+    ac = np.zeros((n_, 2))
+    for k in range(n_):
+        t = xz[min(k + 1, n_ - 1)] - xz[max(k - 1, 0)]
+        t = t / max(np.linalg.norm(t), 1e-9)
+        ac[k] = (-t[1], t[0])
+    for k in range(n_ - 1):
+        quad = np.array([xz[k] - ac[k] * (p[k, 3] + REACH), xz[k + 1] - ac[k + 1] * (p[k + 1, 3] + REACH),
+                         xz[k + 1] + ac[k + 1] * (p[k + 1, 4] + REACH), xz[k] + ac[k] * (p[k, 4] + REACH)])
+        # its lanes: a metre in from the edge lines
+        lanes_ = np.array([xz[k] - ac[k] * max(p[k, 3] - 1.0, 0.3), xz[k + 1] - ac[k + 1] * max(p[k + 1, 3] - 1.0, 0.3),
+                           xz[k + 1] + ac[k + 1] * max(p[k + 1, 4] - 1.0, 0.3), xz[k] + ac[k] * max(p[k, 4] - 1.0, 0.3)])
+        lo, hi = quad.min(axis=0), quad.max(axis=0)
+        entry = (quad, lanes_, (p[k, 1] + p[k + 1, 1]) * 0.5, pi)
+        for gx in range(int(lo[0] // Q_CELL), int(hi[0] // Q_CELL) + 1):
+            for gz in range(int(lo[1] // Q_CELL), int(hi[1] // Q_CELL) + 1):
+                q_grid[(gx, gz)].append(entry)
+
+
+def on_road_surface(x, z, y, tolerance, exclude=None, lanes=False):
+    """(x, z) lies on one of the other roads' surfaces (but piece `exclude`'s),
+    within `tolerance` of height y; with `lanes`, in its lanes, a metre or more
+    in from its edge lines."""
+    for quad_, lanes_, h, owner in q_grid.get((int(x // Q_CELL), int(z // Q_CELL)), ()):
+        if owner == exclude or abs(h - y) >= tolerance:
+            continue
+        quad = lanes_ if lanes else quad_
+        inside_ = True
+        sign = 0.0
+        for e in range(4):
+            a, b = quad[e], quad[(e + 1) % 4]
+            c = (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0])
+            if c == 0.0:
+                continue
+            if sign == 0.0:
+                sign = c
+            elif (c > 0.0) != (sign > 0.0):
+                inside_ = False
+                break
+        if inside_:
+            return True
+    return False
+
+
+# Barriers along the other roads: everywhere but where the road runs on into
+# another one. A barrier is left out where it would stand on the circuit or
+# in another road's lanes (within its reach up, WALL_REACH_UP), or where
+# another road's surface carries on, level, out past this one's edge. Where
+# two roads only meet edge to edge (three roads at one node, all heading the
+# same way), each one's barrier stands on the edge of the other's surface,
+# and dropping them for that left neither road with one.
+WALL_REACH_UP = 1.3         # m a barrier pushes back up to (track.gd)
+RUNS_ON = (0.5, 1.2)        # m past a road's surface that another road must cover for its barrier to go
+STEP_UP = 0.5               # m: two roads further apart in height than this have a barrier between them
+                            # (two carriageways of a ramp mapped apart can overlap half a metre apart)
+for pi, r in enumerate(roads_out):
+    for k, (p_, r2_, h_, sides_) in enumerate(r["walls"]):
+        flags = 0
+        for bit, side, h_side in ((1, -1.0, sides_[0]), (2, 1.0, sides_[1])):
+            wx, wz = p_[0] + r2_[0] * side * (h_side + WALL_GAP), p_[1] + r2_[1] * side * (h_side + WALL_GAP)
+            if on_circuit(wx, h_, wz, extra=REACH + 0.1):
+                continue
+            if on_road_surface(wx, wz, h_, WALL_REACH_UP, exclude=pi, lanes=True):
+                continue                 # never a barrier across another road's lanes
+            if on_road_surface(wx, wz, h_, STEP_UP, exclude=pi) and all(
+                    on_road_surface(p_[0] + r2_[0] * side * (h_side + REACH + past),
+                                    p_[1] + r2_[1] * side * (h_side + REACH + past), h_, STEP_UP, exclude=pi)
+                    for past in RUNS_ON):
+                continue
+            flags |= bit
+        r["walls"][k] = flags
+
+# Barriers along the circuit: open only where a road leaves it, and only where
+# that road's surface carries on out from the circuit's, unbroken and level
+# with it, for a metre or more past the barrier. Where a road reaches only a
+# little past the circuit's edge, it drops its own barrier there (it would
+# stand on the circuit), so the circuit's has to stay or neither road has one.
+OPEN_PAST = (0.1, 0.5, 1.0)                 # m past the circuit's surface that must be another road's
+OPEN_LEVEL = STEP_UP                        # m: at the circuit's height, give or take this (it blends to it)
+walls = np.full(N, 3, int)                 # bit 1: left barrier, bit 2: right barrier
+for i in range(N):
+    for bit, side in ((1, -1.0), (2, 1.0)):
+        clear = True
+        for past in OPEN_PAST:
+            reach = width[i] * 0.5 + REACH + past
+            wx, wz = X[i] + right[i, 0] * side * reach, Z[i] + right[i, 1] * side * reach
+            j = roads_at(wx, wz, 0.3)            # near a road leaving the circuit...
+            j = j[(all_id[j] >= 0) & all_mouth[j] & (np.abs(all_y[j] - Y[i]) < OPEN_LEVEL)]
+            if not len(j) or not on_road_surface(wx, wz, Y[i], OPEN_LEVEL):   # ...and on its surface
+                clear = False
+                break
+        if clear:
+            walls[i] &= ~bit
+gaps = int(((walls & 1) == 0).sum() + ((walls & 2) == 0).sum())
+print(f"circuit barriers: open for {gaps * STEP:.0f} m where {sum(1 for b in barricades if b['t'] == 1)} "
+      f"roads leave it (each closed by a breakable barricade)")
 
 # ===================================================================== arrow boards
 # On the outside of every corner, facing the cars coming into it, pointing the way.
@@ -844,7 +1064,8 @@ track = {
 json.dump(track, open(f"{OUT_DIR}/track.json", "w"), separators=(",", ":"))
 json.dump({"attribution": attribution, "roads": roads_out,
            "barricades": [{"t": b["t"], "p": [round(b["x"], 2), round(b["y"], 2), round(b["z"], 2)],
-                           "yaw": round(math.atan2(b["dx"], b["dz"]), 3), "w": round(b["w"], 2)} for b in barricades]},
+                           "yaw": round(math.atan2(b["dx"], b["dz"]), 3), "w": round(b["w"], 2),
+                           "layer": b["layer"]} for b in barricades]},
           open(f"{OUT_DIR}/roads.json", "w"), separators=(",", ":"))
 json.dump({"attribution": attribution, "buildings": buildings_out, "rail": rail_out,
            "pillars": pillars_out, "trees": trees}, open(f"{OUT_DIR}/scenery.json", "w"), separators=(",", ":"))

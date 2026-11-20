@@ -25,6 +25,7 @@ var key_brake_rate := 8.0
 
 var throttle := 0.0
 var brake := 0.0
+var reverse := 0.0    ## backs the car up; the brake only ever brakes
 var steer := 0.0      ## -1..1, positive is right
 var handbrake := 0.0
 
@@ -34,16 +35,19 @@ var handbrake := 0.0
 func update(dt: float, analog: bool) -> void:
 	var want_throttle := Input.get_action_strength(&"throttle")
 	var want_brake := Input.get_action_strength(&"brake")
+	var want_reverse := Input.get_action_strength(&"reverse")
 	var want_steer := Input.get_axis(&"steer_left", &"steer_right")
 	if analog:
 		want_steer = signf(want_steer) * pow(absf(want_steer), steer_exponent)
 		steer = move_toward(steer, want_steer, dt * pad_steer_rate)
 		throttle = move_toward(throttle, want_throttle, dt * pad_pedal_rate)
 		brake = move_toward(brake, want_brake, dt * pad_pedal_rate)
+		reverse = move_toward(reverse, want_reverse, dt * pad_pedal_rate)
 	else:
 		# Wind the lock on gently and let it come back faster.
 		var rate := key_steer_on_rate if absf(want_steer) > absf(steer) else key_steer_off_rate
 		steer = move_toward(steer, want_steer, dt * rate)
 		throttle = move_toward(throttle, want_throttle, dt * key_throttle_rate)
 		brake = move_toward(brake, want_brake, dt * key_brake_rate)
+		reverse = move_toward(reverse, want_reverse, dt * key_throttle_rate)
 	handbrake = Input.get_action_strength(&"handbrake")

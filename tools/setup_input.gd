@@ -9,8 +9,8 @@
 ##
 ## Pad bindings follow an Xbox 360 pad as Godot sees it on Windows (XInput):
 ## RT/LT are separate analog trigger axes, A/X are the digital throttle and
-## brake (the PlayStation GT layout's X and Square), and the right stick
-## looks around. Start is left free for a pause menu.
+## brake (the PlayStation GT layout's X and Square), LB backs the car up, and
+## the right stick looks around. Start is left free for a pause menu.
 extends SceneTree
 
 const ALL_DEVICES := -1  # same as an event bound in the editor with "All Devices"
@@ -20,6 +20,7 @@ func _init() -> void:
 	var actions := {
 		"throttle": [_key(KEY_W), _key(KEY_UP), _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0), _button(JOY_BUTTON_A)],
 		"brake": [_key(KEY_S), _key(KEY_DOWN), _axis(JOY_AXIS_TRIGGER_LEFT, 1.0), _button(JOY_BUTTON_X)],
+		"reverse": [_key(KEY_Q), _button(JOY_BUTTON_LEFT_SHOULDER)],
 		"steer_left": [_key(KEY_A), _key(KEY_LEFT), _axis(JOY_AXIS_LEFT_X, -1.0)],
 		"steer_right": [_key(KEY_D), _key(KEY_RIGHT), _axis(JOY_AXIS_LEFT_X, 1.0)],
 		"handbrake": [_key(KEY_SPACE), _button(JOY_BUTTON_B)],

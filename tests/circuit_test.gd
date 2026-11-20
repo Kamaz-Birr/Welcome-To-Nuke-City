@@ -46,6 +46,16 @@ func _run() -> void:
 	pilot.track = track
 	pilot.car = car
 	circuit.add_child(pilot)
+	# every street's split: its time, and the lap clock when it was reported
+	var splits: Array[float] = []
+	var clock_at_split: Array[float] = []
+	var no_time: Array[int] = []
+	timer.sector_completed.connect(func(k_street: int, split: float, _d: float, _best: bool) -> void:
+		if split < 0.0:
+			no_time.append(k_street)
+		else:
+			splits.append(split)
+			clock_at_split.append(timer.lap_time))
 
 	var t := 0.0
 	var worst_edge := -INF
@@ -118,6 +128,20 @@ func _run() -> void:
 		_info("  at", ", ".join(pilot.reset_at.map(func(v): return "%.0f m" % v)))
 	if stuck_at != "":
 		_info("  stopped at", stuck_at)
+
+	_section("Sectors: the streets of the lap")
+	# all but the street the grid is on, which the car joined partway
+	_check("streets timed", splits.size(), track.streets.size() - 1, track.streets.size() - 1)
+	_check("streets with no time", no_time.size(), 0, 0)
+	if no_time.size():
+		_info("  which", ", ".join(no_time.map(func(k: int) -> String: return str(track.streets[k]["name"]))))
+	if splits.size() > 1:
+		var total := 0.0
+		for split in splits:
+			total += split
+		var span := clock_at_split[-1] - (clock_at_split[0] - splits[0])
+		_check("splits added up, less the time they span", total - span, -0.01, 0.01, "s")
+		_info("quickest and slowest split", "%.3f s, %.3f s" % [splits.min(), splits.max()])
 
 	pilot.queue_free()
 	await get_tree().physics_frame

@@ -141,11 +141,32 @@ func _limit_corner() -> void:
 
 
 func _reverse() -> void:
-	_section("Hold brake at standstill to reverse")
+	_section("Brake and reverse are separate controls")
 	_controls(0.0, 1.0)
+	await _ticks(2.0)
+	_check("brake held at a standstill: still in first", car.gear, 1, 1)
+	_check("brake held at a standstill: speed", car.forward_speed, -0.1, 0.1, "m/s")
+	_controls(0.0, 0.0, 0.0, 1.0)
 	await _ticks(3.0)
 	_info("gear", car.gear_label())
-	_check("speed along heading", car.forward_speed, -20.0, -1.0, "m/s")
+	_check("reverse held 3 s: speed along heading", car.forward_speed, -20.0, -1.0, "m/s")
+	_controls(0.0, 1.0)
+	await _ticks(2.0)
+	_check("brake in reverse: speed", car.forward_speed, -0.1, 0.1, "m/s")
+	_check("brake in reverse: still in R", car.gear, -1, -1)
+	_controls(1.0)
+	await _ticks(1.5)
+	_check("throttle from R: back in first", car.gear, 1, 1)
+	_check("throttle from R: speed along heading", car.forward_speed, 1.0, 30.0, "m/s")
+	for i in 15 * Engine.physics_ticks_per_second:
+		if car.speed_kmh() >= 40.0:
+			break
+		await get_tree().physics_frame
+	var before := car.forward_speed
+	_controls(0.0, 0.0, 0.0, 1.0)
+	await _ticks(1.0)
+	_check("reverse at 40 km/h: stays in a forward gear", car.gear, 1, 5)
+	_check("reverse at 40 km/h: speed lost in 1 s (coasting, not braking)", before - car.forward_speed, 0.0, 1.5, "m/s")
 	_controls()
 	await _stop()
 
@@ -191,9 +212,10 @@ func _stop() -> void:
 	await _ticks(0.5)
 
 
-func _controls(throttle := 0.0, brake := 0.0, steer := 0.0) -> void:
+func _controls(throttle := 0.0, brake := 0.0, steer := 0.0, reverse := 0.0) -> void:
 	car.throttle_input = throttle
 	car.brake_input = brake
+	car.reverse_input = reverse
 	car.steer_input = steer
 	car.handbrake_input = 0.0
 

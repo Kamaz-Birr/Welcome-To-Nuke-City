@@ -31,7 +31,8 @@ every time, set Project Settings > Display > Window > Size > Mode to Windowed.
 | Keyboard | Xbox 360 pad | |
 | --- | --- | --- |
 | W / ↑ | RT (or A) | throttle |
-| S / ↓ | LT (or X) | brake; hold at a standstill to reverse |
+| S / ↓ | LT (or X) | brake, in any gear; it never backs the car up |
+| Q | LB | reverse: R goes in once the car is all but stopped (under 7 km/h), and the throttle takes it back to first the same way |
 | A D / ← → | left stick | steer |
 | Space | B | handbrake |
 | R | Y | reset the car (on a circuit: back onto the road where you left it, facing the right way, even from the ground after going over a barrier) |
@@ -77,7 +78,7 @@ src/app/                     fullscreen / window switching (ScreenMode autoload)
 src/camera/                  chase camera
 src/input/                   pad tracking and rumble (Gamepad autoload), input shaping
 src/fx/                      materials: the car's finishes by name, shared surface grain (Look)
-src/ui/                      tachometer and telemetry
+src/ui/                      tachometer, telemetry, lap times and the course map
 src/world/                   the testbed, and the circuit scene's script
 src/track/                   builds a circuit from track data: road, barriers, barricades, arrow boards, side roads, city
 src/race/                    lap timer, and the autopilot the lap test and --demo use
@@ -175,7 +176,9 @@ the car lands on the ground and stays there, and that reset puts it back on
 the road where it left, facing round the lap. It also drops the car below the
 ground and past the far edge of it, where the circuit resets the car by
 itself, and checks that the lap timer finds the car again after a reset.
-Last, it drives into a breakable barricade at 50 km/h (the car goes through
+It carries the car round one street at set speeds to check the sector
+times, the deltas against the best, and NO TIME for leaving the road or a
+reset partway. Last, it drives into a breakable barricade at 50 km/h (the car goes through
 and keeps going) and into a fixed one (it stops):
 
 ```
@@ -186,6 +189,24 @@ The ground's collision is a grid of flat squares reaching 5 km past the map,
 not a `WorldBoundaryShape3D`. Under Jolt a world boundary covers only a 2 km
 square (`physics/jolt_physics_3d/limits/world_boundary_shape_size`), and most
 of this circuit lies outside that.
+
+The junction test looks for holes where roads meet, which a car could
+drop through. It also looks for roads drawn over each other at the same
+height, which flicker. At every opening in the circuit's barrier, and along
+every edge of the other roads with no barrier, it walks out a step at a
+time, looking straight down, until a barrier stops it.
+
+```
+"F:\Programs_\Godot\Godot_4.7\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 120 res://tests/junction_test.tscn
+```
+
+There are no holes beside the circuit. Sixteen known points remain beside
+the other roads, all off the circuit behind its barricades, in the
+interchanges' slip roads at Ikoyi, Awolowo Road, Onikan, Eko Bridge and
+Third Axial Road. The test stops that number growing. It also counts, but
+doesn't fail on, steps of up to 1.5 m down onto another road. These are
+where OSM maps two roads overlapping at different heights, such as the two
+carriageways of a ramp.
 
 The controller test plugs in a fake Xbox 360 pad and checks deadzones,
 the steering curve, every button, switching between keyboard and pad,
@@ -266,6 +287,25 @@ makes it longer (7 km of it). From the line it goes:
 0.7 m high, so you can see over them. They still stop the car up to
 1.3 m, so it slides along them rather than riding over.
 
+**Where roads meet**, `build_track.py` joins them like this:
+- **Side roads under the circuit.** A road that leaves the circuit carries
+  on under it for as long as any of its width still reaches past the
+  circuit's edge. A road peeling off at a shallow angle has its centre
+  inside the circuit for a long way. Cut at the centre, its far side used
+  to leave a wedge-shaped hole down to the ground.
+- **Road ends.** An end under the circuit, or at a junction with other
+  roads, runs on past its node by half its width, so there's no square edge
+  with open corners either side.
+- **Circuit barriers.** The circuit's barrier opens only where the other
+  road's surface carries on, level with the circuit, for a metre or more
+  past it.
+- **Side-road barriers.** A side road's barrier is left out only where it
+  would stand on the circuit or in another road's lanes, or where another
+  road carries on past its edge.
+- **Layers.** Other roads that overlap each other are drawn in layers, each
+  1.2 cm below the one on top and all under the circuit. Two roads at the
+  same height no longer fight over which one is in front.
+
 **Breakable barricades.** Where another painted road leaves the circuit,
 the barrier opens and a row of red and white plastic water barriers closes
 the road. A car can smash through them and drive on into the network. The
@@ -279,6 +319,34 @@ are 15, at:
   Bridge;
 - Osborne Road, Ikoyi Road and Awolowo Road;
 - the road south to Victoria Island.
+
+**The course map**, top right, shows the whole lap north-up: the circuit
+in blue, the other painted roads in grey, the start/finish line in white,
+and the car as a yellow arrow pointing the way it's heading. It follows the
+car onto the side roads too, and waits at the map's edge if the car goes
+off it.
+
+**Streets are the sectors.** The street the car is on lights up green on
+the map, end to end, and the lap readout names it. The lap runs along 35
+streets. Its first and last stretches are both New Marina Road, so that one
+counts as a single street running over the start/finish line. A named bit
+of road under 25 m long is part of a junction, not a street of its own, so
+it counts as part of the street before it. A street the lap uses twice, like
+Ring Road, lights up only on the stretch the car is on.
+
+Each street is timed, from where the car drives into it to where it drives
+out into the next. The lap panel, top left, shows:
+- which sector you're on (1 to 35, from the start/finish line);
+- your best time on that street;
+- the **ideal lap**: every street's best added up, once each street has one.
+
+When a street ends, a split card under the panel shows its time and how far
+it was off that street's best. It's green for a new best, red when slower.
+
+A street only gets a time if the car drives in at its start, stays on the
+circuit the whole way and isn't reset. A street left down a side road, cut
+through a barricade or reset partway shows NO TIME. The street the grid is on
+shows nothing on the first lap, because the car joins it partway.
 
 **Arrow boards** stand on the outside of every corner, red with white
 chevrons, facing the cars coming in and pointing the way the road turns.

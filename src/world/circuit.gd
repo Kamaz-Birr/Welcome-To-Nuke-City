@@ -18,6 +18,7 @@ const FALL_LIMIT := -30.0  ## a car this far below the ground has left the world
 @onready var camera: ChaseCamera = $ChaseCamera
 @onready var gauges: Gauges = $HUD/Gauges
 @onready var race_hud: RaceHud = $HUD/RaceHud
+@onready var minimap: Minimap = $HUD/Minimap
 @onready var rumble: PadRumble = $PadRumble
 @onready var timer: LapTimer = $LapTimer
 
@@ -46,7 +47,11 @@ func _ready() -> void:
 	timer.car = car
 	race_hud.timer = timer
 	race_hud.track = track
+	minimap.track = track
+	minimap.car = car
+	minimap.timer = timer
 	timer.lap_completed.connect(race_hud.on_lap)
+	timer.sector_completed.connect(race_hud.on_sector)
 	if _args.has("aerial"):
 		var centre := Vector3.ZERO
 		for p in track.points:

@@ -10,14 +10,15 @@ const MAX_RPM := 8000.0
 const ACCENT := Color(1.0, 0.76, 0.0)
 const PANEL := Color(0.06, 0.05, 0.09, 0.82)
 const TOAST_SECONDS := 3.0
+const TACH_RADIUS := 120.0     ## the dial's arc; its dark disc reaches 20 px further
 
 ## [glyph, what it does]. One-letter glyphs are drawn as coloured face buttons.
 const KEY_HINT: Array = [
-	["W/S", "throttle · brake"], ["A/D", "steer"], ["Space", "handbrake"],
+	["W/S", "throttle · brake"], ["Q", "reverse"], ["A/D", "steer"], ["Space", "handbrake"],
 	["R", "reset"], ["C", "look back"], ["F1", "telemetry"],
 ]
 const PAD_HINT: Array = [
-	["RT", "throttle"], ["LT", "brake"], ["LS", "steer"], ["B", "handbrake"],
+	["RT", "throttle"], ["LT", "brake"], ["LB", "reverse"], ["LS", "steer"], ["B", "handbrake"],
 	["Y", "reset"], ["RS", "look · click to look back"], ["Back", "telemetry"],
 ]
 ## The colours printed on an Xbox 360 pad's face buttons.
@@ -55,7 +56,7 @@ func _on_gamepad_message(text: String) -> void:
 func _draw() -> void:
 	if vehicle == null:
 		return
-	_draw_tach(Vector2(size.x - 180.0, size.y - 165.0), 120.0)
+	_draw_tach(_tach_centre(), TACH_RADIUS)
 	if show_telemetry:
 		_draw_telemetry(Vector2(20.0, 20.0))
 	else:
@@ -65,25 +66,38 @@ func _draw() -> void:
 		_draw_toast()
 
 
+func _tach_centre() -> Vector2:
+	return Vector2(size.x - 180.0, size.y - 165.0)
+
+
+## The hint bar along the bottom. It closes up the gaps between items rather
+## than run into the tachometer's disc.
 func _draw_hint(items: Array) -> void:
 	const FONT_SIZE := 15
 	const GAP := 22.0
+	const MIN_GAP := 10.0
+	const TOP := 42.0              # the bar's top, up from the bottom edge
 	var font := get_theme_default_font()
 	var white := Color(1, 1, 1, 0.85)
 	var widths: Array[float] = []
-	var total := 0.0
+	var content := 0.0
 	for item: Array in items:
 		var w := _glyph_width(font, item[0]) + 6.0 + font.get_string_size(item[1], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 		widths.append(w)
-		total += w + GAP
-	total -= GAP
+		content += w
+	# Where the disc's edge crosses the bar's top, less a margin.
+	var disc := TACH_RADIUS + 20.0
+	var dy := _tach_centre().y - (size.y - TOP)
+	var room := _tach_centre().x - sqrt(maxf(disc * disc - dy * dy, 0.0)) - 10.0
+	var gap := clampf((room - 32.0 - content) / maxf(items.size() - 1, 1.0), MIN_GAP, GAP)
+	var total := content + gap * (items.size() - 1)
 	var baseline := size.y - 22.0
-	draw_rect(Rect2(Vector2(12.0, size.y - 42.0), Vector2(total + 20.0, 32.0)), PANEL)
+	draw_rect(Rect2(Vector2(12.0, size.y - TOP), Vector2(total + 20.0, 32.0)), PANEL)
 	var x := 22.0
 	for i in items.size():
 		var glyph_w := _draw_glyph(font, items[i][0], Vector2(x, baseline))
 		draw_string(font, Vector2(x + glyph_w + 6.0, baseline), items[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, white)
-		x += widths[i] + GAP
+		x += widths[i] + gap
 
 
 func _glyph_width(font: Font, glyph: String) -> float:
@@ -173,7 +187,7 @@ func _draw_telemetry(origin: Vector2) -> void:
 	var v := vehicle
 	var lines: Array[String] = [
 		"speed %6.1f km/h   gear %s   rpm %5d" % [v.speed_kmh(), v.gear_label(), roundi(v.engine_rpm)],
-		"throttle %.2f  brake %.2f  steer %+.2f  hand %.2f" % [v.throttle_input, v.brake_input, v.steer_input, v.handbrake_input],
+		"throttle %.2f  brake %.2f  reverse %.2f  steer %+.2f  hand %.2f" % [v.throttle_input, v.brake_input, v.reverse_input, v.steer_input, v.handbrake_input],
 		"lateral %+.2f g   longitudinal %+.2f g   TCS cut %3d%%" % [v.lateral_g(), v.longitudinal_g(), roundi(v.traction_cut * 100.0)],
 		_pad_line(),
 		"",

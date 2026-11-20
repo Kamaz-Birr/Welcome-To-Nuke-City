@@ -107,6 +107,10 @@ func _triggers_and_buttons() -> void:
 	_check("A: throttle", _last_held.throttle, 1.0, 1.0)
 	await _press(JOY_BUTTON_X, 0.1)
 	_check("X: brake", _last_held.brake, 1.0, 1.0)
+	_check("X: not reverse", _last_held.reverse, 0.0, 0.0)
+	await _press(JOY_BUTTON_LEFT_SHOULDER, 0.1)
+	_check("LB: reverse", _last_held.reverse, 1.0, 1.0)
+	_check("LB: not the brake", _last_held.brake, 0.0, 0.0)
 	await _press(JOY_BUTTON_B, 0.1)
 	_check("B: handbrake", _last_held.handbrake, 1.0, 1.0)
 	await _press(JOY_BUTTON_Y, 0.05)
@@ -129,6 +133,12 @@ func _keyboard() -> void:
 	await _ticks(0.1)
 	_check("D: steering ramps (0.1 s)", car.steer_input, 0.25, 0.45)
 	_key(KEY_D, false)
+	await _ticks(0.3)
+	_key(KEY_Q, true)
+	await _ticks(0.3)
+	_check("Q: reverse", car.reverse_input, 1.0, 1.0)
+	_check("Q: not the brake", car.brake_input, 0.0, 0.0)
+	_key(KEY_Q, false)
 	await _ticks(0.3)
 	_axis(JOY_AXIS_LEFT_X, 0.1)
 	await _ticks(0.05)
@@ -234,6 +244,7 @@ func _press(button: JoyButton, seconds: float) -> void:
 	await _ticks(seconds)
 	_last_held = {
 		"throttle": car.throttle_input, "brake": car.brake_input, "handbrake": car.handbrake_input,
+		"reverse": car.reverse_input,
 	}
 	_button(button, false)
 	await _ticks(0.1)

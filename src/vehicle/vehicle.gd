@@ -65,6 +65,10 @@ const BUMP_STOP := 250000.0     ## N/m once the suspension runs out of travel
 @export_group("Gearbox")
 @export var gear_ratios := PackedFloat32Array([3.45, 2.10, 1.45, 1.10, 0.88])
 @export var reverse_ratio := 3.30
+## m/s. Reverse (or first, coming out of it) only goes in below this, so the
+## clutch can take up a slow roll the wrong way; any faster, the driver has
+## to brake first.
+@export var direction_change_speed := 2.0
 @export var final_drive := 4.06
 @export var efficiency := 0.88
 @export var shift_time := 0.22
@@ -88,6 +92,7 @@ const BUMP_STOP := 250000.0     ## N/m once the suspension runs out of travel
 # Controls, 0..1 (steer -1..1, positive is right).
 var throttle_input := 0.0
 var brake_input := 0.0
+var reverse_input := 0.0      ## drives the car backwards; the brake only brakes
 var steer_input := 0.0
 var handbrake_input := 0.0
 ## Keyboard and pad shaping for the fields above (only used when player_controlled).
@@ -107,7 +112,6 @@ var _wheelbase := 2.45
 var _track := 1.56
 var _drive_radius := 0.33
 var _shift_timer := 0.0
-var _reverse_timer := 0.0
 var _last_velocity := Vector3.ZERO
 var _reset_requested := false
 ## Where reset() puts the car, given where it is now. Unset, it stands the car
@@ -273,6 +277,7 @@ func _read_player_input(dt: float) -> void:
 	controls.update(dt, Gamepad.using_pad)
 	throttle_input = controls.throttle
 	brake_input = controls.brake
+	reverse_input = controls.reverse
 	steer_input = controls.steer
 	handbrake_input = controls.handbrake
 	if Input.is_action_just_pressed(&"reset_car"):
@@ -372,10 +377,11 @@ func _suspend(state: PhysicsDirectBodyState3D, xf: Transform3D, up: Vector3, dt:
 
 
 func _update_powertrain(dt: float) -> void:
-	_update_reverse(dt)
-	# In reverse the pedals swap: "brake" backs the car up, "throttle" stops it.
-	var drive_cmd := brake_input if gear < 0 else throttle_input
-	var brake_cmd := throttle_input if gear < 0 else brake_input
+	_update_direction()
+	# Throttle drives forwards, reverse drives backwards, and the brake brakes
+	# whichever way the car is going.
+	var drive_cmd := reverse_input if gear < 0 else throttle_input
+	var brake_cmd := brake_input
 	_update_gear(dt, drive_cmd)
 	drive_cmd *= 1.0 - _traction_control(dt)
 
@@ -415,20 +421,15 @@ func _update_powertrain(dt: float) -> void:
 		w.abs_enabled = abs_enabled
 
 
-func _update_reverse(dt: float) -> void:
-	var stopped := absf(forward_speed) < 0.8
-	if gear > 0 and stopped and brake_input > 0.5 and throttle_input < 0.1:
-		_reverse_timer += dt
-		if _reverse_timer > 0.35:
-			gear = -1
-			_reverse_timer = 0.0
-	elif gear < 0 and stopped and throttle_input > 0.5 and brake_input < 0.1:
-		_reverse_timer += dt
-		if _reverse_timer > 0.2:
-			gear = 1
-			_reverse_timer = 0.0
-	else:
-		_reverse_timer = 0.0
+## Reverse puts the box in R and the throttle puts it back in first, each
+## only once the car is slower than direction_change_speed the other way.
+func _update_direction() -> void:
+	if gear > 0 and reverse_input > 0.5 and throttle_input < 0.1 and forward_speed < direction_change_speed:
+		gear = -1
+		_shift_timer = 0.0
+	elif gear < 0 and throttle_input > 0.5 and reverse_input < 0.1 and forward_speed > -direction_change_speed:
+		gear = 1
+		_shift_timer = 0.0
 
 
 func _update_gear(dt: float, drive_cmd: float) -> void:
@@ -533,8 +534,8 @@ func _update_wheel_visuals(dt: float) -> void:
 		var droop := w.compression - w.travel_down if w.grounded else -w.travel_down
 		var centre := w.rest_position + Vector3.UP * droop
 		# Spin about the axle first, then steer, then the model's own orientation.
-		var basis := Basis(Vector3.UP, w.steer) * Basis(Vector3.RIGHT, -w.spin_angle) * w.rest_basis
-		w.visual.transform = w.parent_to_car.affine_inverse() * Transform3D(basis, centre)
+		var facing := Basis(Vector3.UP, w.steer) * Basis(Vector3.RIGHT, -w.spin_angle) * w.rest_basis
+		w.visual.transform = w.parent_to_car.affine_inverse() * Transform3D(facing, centre)
 
 
 func _apply_reset(state: PhysicsDirectBodyState3D) -> void:
@@ -546,8 +547,8 @@ func _apply_reset(state: PhysicsDirectBodyState3D) -> void:
 		heading.y = 0.0
 		if heading.length_squared() < 0.01:
 			heading = Vector3.FORWARD
-		var basis := Basis.looking_at(heading.normalized(), Vector3.UP)
-		state.transform = Transform3D(basis, state.transform.origin + Vector3.UP)
+		var facing := Basis.looking_at(heading.normalized(), Vector3.UP)
+		state.transform = Transform3D(facing, state.transform.origin + Vector3.UP)
 	state.linear_velocity = Vector3.ZERO
 	state.angular_velocity = Vector3.ZERO
 	_last_velocity = Vector3.ZERO

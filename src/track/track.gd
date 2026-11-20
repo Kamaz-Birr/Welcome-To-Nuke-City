@@ -16,7 +16,12 @@ extends Node3D
 ## lap timer and the autopilot ask this node where the car is on it.
 
 const ROAD_LIFT := 0.08         ## the circuit sits just above the ground...
-const BRANCH_LIFT := 0.06       ## ...and a touch above the other painted roads where they meet it
+const BRANCH_LIFT := 0.065      ## ...and a touch above the other painted roads where they meet it
+## Where two of the other roads lie over each other, each is a layer lower
+## than the one on top (build_track.py picks the layers), so the two never
+## fight over which is drawn in front. The bottom layer (of five) is still
+## 1.7 cm above the ground.
+const LAYER_STEP := 0.012
 ## Low concrete dividers: a driver sees over them...
 const WALL_HEIGHT := 0.7
 ## ...but they push back up to this height. The car's body reaches a metre
@@ -39,6 +44,7 @@ const TILE := 400.0
 const FLOOR_CELL := 500.0       ## the ground's collision is a grid of squares this big...
 const FLOOR_MARGIN := 5000.0    ## ...reaching this far out past the edge of the map
 const PILLAR_EVERY := 24.0
+const MIN_STREET := 25.0        ## m: a named stretch shorter than this is a bit of junction, not a street of its own
 
 ## Plaster, paint and concrete as Lagos wears them; 10..13 are towers.
 const BUILDING_COLOURS: Array[Color] = [
@@ -74,7 +80,12 @@ var distances := PackedFloat32Array()   ## distance from the start/finish line
 var kerbs := PackedInt32Array()
 var lanes := PackedInt32Array()
 var walls := PackedInt32Array()         ## bit 1: barrier on the left at this sample, bit 2: on the right
-var sections: Array = []
+var sections: Array = []                ## each change of OSM street name round the lap: {"from", "name"}
+## The lap as the streets it runs along, which stand in for sectors:
+## {"name", "from", "to"} in metres round the lap. The one over the
+## start/finish line has `to` below `from`. Bits of junction shorter than
+## MIN_STREET count as part of the street before them.
+var streets: Array[Dictionary] = []
 var barricades: Array[Node3D] = []      ## every barricade: fixed ones are StaticBody3D, the rest pieces' parents
 var floor_area := Rect2()       ## x/z extent of the ground's collision
 var bridges: Array = []
@@ -159,8 +170,21 @@ func lateral_offset(pos: Vector3, i: int) -> float:
 ## behind it), `lateral` metres right of centre, facing the way the lap runs.
 func transform_at(s: float, lateral := 0.0) -> Transform3D:
 	var i := index_at(s)
-	var basis := Basis.looking_at(tangents[i], Vector3.UP)
-	return Transform3D(basis, points[i] + rights[i] * lateral)
+	var facing := Basis.looking_at(tangents[i], Vector3.UP)
+	return Transform3D(facing, points[i] + rights[i] * lateral)
+
+
+## The centre lines of the other painted roads, as (x, z) points, for maps.
+func side_road_lines() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for r: Dictionary in _roads.get("roads", []):
+		var p: Array = r["p"]
+		var line := PackedVector2Array()
+		for k in range(0, p.size(), 5):
+			line.append(Vector2(p[k], p[k + 2]))
+		if line.size() >= 2:
+			out.append(line)
+	return out
 
 
 ## The sample nearest `s` metres round the lap (negative is behind the line).
@@ -175,13 +199,26 @@ func index_at(s: float) -> int:
 	return wrap_index(i)
 
 
+## The name of the street sample i is on.
 func section_name(i: int) -> String:
+	return streets[street_at(i)]["name"] if not streets.is_empty() else ""
+
+
+## Which of `streets` sample i is on.
+func street_at(i: int) -> int:
 	var s := distances[i]
-	var name := ""
-	for sec in sections:
-		if sec["from"] <= s:
-			name = sec["name"]
-	return name
+	for k in streets.size():
+		var from: float = streets[k]["from"]
+		var to: float = streets[k]["to"]
+		if (s >= from and s < to) if from < to else (s >= from or s < to):
+			return k
+	return 0
+
+
+## Metres from the start of street k to its end.
+func street_length(k: int) -> float:
+	var d: float = streets[k]["to"] - streets[k]["from"]
+	return d if d > 0.0 else d + length
 
 
 func _flat_dist2(a: Vector3, b: Vector3) -> float:
@@ -231,6 +268,25 @@ func _load() -> void:
 		distances[i] = total
 		total += points[i].distance_to(points[(i + 1) % n])
 	length = total
+	_build_streets()
+
+
+## Joins the named sections into `streets`: the bits of junction go in with
+## the street before them, which can then meet more of the same street, and
+## the lap's last street runs on over the line into its first.
+func _build_streets() -> void:
+	streets.clear()
+	for k in sections.size():
+		var from: float = sections[k]["from"]
+		var to: float = sections[k + 1]["from"] if k + 1 < sections.size() else length
+		var label: String = sections[k]["name"]
+		if not streets.is_empty() and (label == streets[-1]["name"] or to - from < MIN_STREET):
+			streets[-1]["to"] = to
+		else:
+			streets.append({"name": label, "from": from, "to": to})
+	if streets.size() > 1 and streets[-1]["name"] == streets[0]["name"]:
+		streets[0]["from"] = streets[-1]["from"]
+		streets.pop_back()
 
 
 # --------------------------------------------------------------------------
@@ -377,6 +433,7 @@ func _build_road() -> void:
 
 
 func _band_colour(i: int) -> Color:
+	@warning_ignore("integer_division")
 	return BAND_COLOURS[(i / 6) % BAND_COLOURS.size()]
 
 
@@ -405,13 +462,14 @@ func _build_walls() -> void:
 	for r: Dictionary in _roads["roads"]:
 		var p: Array = r["p"]
 		var flags: Array = r["walls"]
-		var count := p.size() / 5
-		var pts := _branch_points(p)
+		@warning_ignore("integer_division")
+		var n_pts := p.size() / 5
+		var pts := _branch_points(r)
 		var across := _branch_across(pts)
 		for side: float in [-1.0, 1.0]:
 			var bit := 1 if side < 0.0 else 2
 			var reach_col := 3 if side < 0.0 else 4
-			for k in count - 1:
+			for k in n_pts - 1:
 				if not (int(flags[k]) & bit and int(flags[k + 1]) & bit):
 					continue
 				var out_k := across[k] * side
@@ -422,7 +480,7 @@ func _build_walls() -> void:
 				var along := (pts[k + 1] - pts[k]).normalized()
 				if k == 0 or not int(flags[k - 1]) & bit:
 					_wall_cap(md, e_k, out_k, -along)
-				if k + 2 >= count or not int(flags[k + 2]) & bit:
+				if k + 2 >= n_pts or not int(flags[k + 2]) & bit:
 					_wall_cap(md, e_l, out_l, along)
 	var mesh := ArrayMesh.new()
 	md.commit(mesh, _vertex_colour_material())
@@ -456,24 +514,28 @@ func _wall_cap(md: MeshData, e: Vector3, out: Vector3, facing: Vector3) -> void:
 	md.quad(e + down, o + down, o + top, e + top, Vector3(facing.x, 0.0, facing.z).normalized(), CONCRETE)
 
 
-## The centre line of one of the other painted roads, from its [x, y, z, left, right] points.
-func _branch_points(p: Array) -> PackedVector3Array:
-	var count := p.size() / 5
+## The centre line of one of the other painted roads, from its [x, y, z, left,
+## right] points, at the height its layer is drawn at.
+func _branch_points(r: Dictionary) -> PackedVector3Array:
+	var p: Array = r["p"]
+	var lift := BRANCH_LIFT - LAYER_STEP * int(r.get("layer", 0))
+	@warning_ignore("integer_division")
+	var n_pts := p.size() / 5
 	var pts := PackedVector3Array()
-	pts.resize(count)
-	for k in count:
-		pts[k] = Vector3(p[k * 5], float(p[k * 5 + 1]) + BRANCH_LIFT, p[k * 5 + 2])
+	pts.resize(n_pts)
+	for k in n_pts:
+		pts[k] = Vector3(p[k * 5], float(p[k * 5 + 1]) + lift, p[k * 5 + 2])
 	return pts
 
 
 ## Horizontal unit vectors to the right of a centre line, at each point.
 func _branch_across(pts: PackedVector3Array) -> PackedVector3Array:
-	var count := pts.size()
+	var n_pts := pts.size()
 	var out := PackedVector3Array()
-	out.resize(count)
-	for k in count:
+	out.resize(n_pts)
+	for k in n_pts:
 		var a := pts[maxi(k - 1, 0)]
-		var b := pts[mini(k + 1, count - 1)]
+		var b := pts[mini(k + 1, n_pts - 1)]
 		out[k] = Vector3(b.x - a.x, 0.0, b.z - a.z).normalized().cross(Vector3.UP).normalized()
 	return out
 
@@ -486,16 +548,17 @@ func _build_branches() -> void:
 	var col := MeshData.new()
 	for r: Dictionary in _roads["roads"]:
 		var p: Array = r["p"]
-		var count := p.size() / 5
-		if count < 2:
+		@warning_ignore("integer_division")
+		var n_pts := p.size() / 5
+		if n_pts < 2:
 			continue
-		var pts := _branch_points(p)
+		var pts := _branch_points(r)
 		var across := _branch_across(pts)
 		var road_lanes := float(r["lanes"])
 		var md := _tile(tiles, p[0], p[2], true)
 		var sup := _tile(support_tiles, p[0], p[2])
 		var run := 0.0
-		for k in count - 1:
+		for k in n_pts - 1:
 			var a := pts[k]
 			var b := pts[k + 1]
 			var hl_a := float(p[k * 5 + 3]); var hr_a := float(p[k * 5 + 4])
@@ -651,7 +714,7 @@ func _build_barricades() -> void:
 	var k := 0
 	for b: Dictionary in _roads["barricades"]:
 		var p: Array = b["p"]
-		var at := Vector3(p[0], float(p[1]) + BRANCH_LIFT, p[2])
+		var at := Vector3(p[0], float(p[1]) + BRANCH_LIFT - LAYER_STEP * int(b.get("layer", 0)), p[2])
 		var yaw: float = b["yaw"]                         # the way the road runs, out of the circuit or towards the cut
 		var along := Vector3(sin(yaw), 0.0, cos(yaw))
 		var across := along.cross(Vector3.UP).normalized()
@@ -663,9 +726,9 @@ func _build_barricades() -> void:
 			var holder := Node3D.new()
 			holder.name = "Barricade_%d" % k
 			add_child(holder)
-			var count := maxi(1, ceili(w / (PIECE_SIZE.x + 0.05)))
-			var spacing := w / count
-			for c in count:
+			var pieces := maxi(1, ceili(w / (PIECE_SIZE.x + 0.05)))
+			var spacing := w / pieces
+			for c in pieces:
 				var body := RigidBody3D.new()
 				body.name = "Piece_%d" % c
 				body.mass = PIECE_MASS
@@ -880,23 +943,24 @@ func _tile(tiles: Dictionary, x: float, z: float, uv2 := false) -> MeshData:
 ## where it would otherwise cut into the circuit, so the two sides can differ.
 ## Raised stretches get a deck edge and underside; pillars come separately.
 func _ribbon(md: MeshData, p: Array, colour: Color, lift: float, supports: MeshData) -> void:
-	var count := p.size() / 5
+	@warning_ignore("integer_division")
+	var n_pts := p.size() / 5
 	var pts := PackedVector3Array()
-	pts.resize(count)
-	for k in count:
+	pts.resize(n_pts)
+	for k in n_pts:
 		var y: float = p[k * 5 + 1]
 		pts[k] = Vector3(p[k * 5], (y if y > 0.05 else 0.0) + lift, p[k * 5 + 2])
 	var left := PackedVector3Array()
 	var right := PackedVector3Array()
-	left.resize(count)
-	right.resize(count)
-	for k in count:
+	left.resize(n_pts)
+	right.resize(n_pts)
+	for k in n_pts:
 		var a := pts[maxi(k - 1, 0)]
-		var b := pts[mini(k + 1, count - 1)]
+		var b := pts[mini(k + 1, n_pts - 1)]
 		var across := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized().cross(Vector3.UP).normalized()
 		left[k] = pts[k] - across * float(p[k * 5 + 3])
 		right[k] = pts[k] + across * float(p[k * 5 + 4])
-	for k in count - 1:
+	for k in n_pts - 1:
 		var a := pts[k]
 		var b := pts[k + 1]
 		md.quad(left[k], left[k + 1], right[k + 1], right[k], Vector3.UP, colour)
@@ -940,25 +1004,26 @@ func _build_buildings() -> void:
 	var tiles := {}
 	for b: Dictionary in _scenery["buildings"]:
 		var p: Array = b["p"]
-		var count := p.size() / 2
+		@warning_ignore("integer_division")
+		var corners := p.size() / 2
 		var h: float = b["h"]
 		var colour: Color = BUILDING_COLOURS[int(b["c"])]
 		var md := _tile(tiles, p[0], p[1], true)
 		var first := md.verts.size()
 		var poly := PackedVector2Array()
-		poly.resize(count)
+		poly.resize(corners)
 		var area := 0.0
-		for k in count:
+		for k in corners:
 			poly[k] = Vector2(p[k * 2], p[k * 2 + 1])
-		for k in count:
+		for k in corners:
 			var a := poly[k]
-			var c := poly[(k + 1) % count]
+			var c := poly[(k + 1) % corners]
 			area += a.x * c.y - c.x * a.y
 		var turn := 1.0 if area > 0.0 else -1.0
 		var run := 0.0
-		for k in count:
+		for k in corners:
 			var a2 := poly[k]
-			var c2 := poly[(k + 1) % count]
+			var c2 := poly[(k + 1) % corners]
 			var e := c2 - a2
 			var el := e.length()
 			if el < 0.05:
@@ -975,7 +1040,7 @@ func _build_buildings() -> void:
 		var roof_pick := int(absf(p[0] * 7.31 + p[1] * 3.17)) % ROOF_COLOURS.size()
 		var roof := Color(ROOF_COLOURS[2 if int(b["c"]) >= 10 else roof_pick], 0.0)
 		var base := md.verts.size()
-		for k in count:
+		for k in corners:
 			md.verts.append(Vector3(poly[k].x, h, poly[k].y))
 			md.normals.append(Vector3.UP)
 			md.colors.append(roof)
