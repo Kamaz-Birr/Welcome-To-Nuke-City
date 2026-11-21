@@ -28,6 +28,12 @@ command-line tool) and press Play in one of:
   on the Grand Prix circuit (the menu loads it with the circuit and mode chosen);
 - `Assets/Scenes/Testbed.unity`: the tuning ground.
 
+The menus work with the mouse, the keys or a pad. UI Toolkit reads the
+Input System's UI actions itself, from the project-wide actions in
+`Assets/InputSystem_Actions.inputactions`, so keep that file. The scenes have
+no EventSystem, on purpose: with one, keys and pad reach a menu only after a
+mouse click on it.
+
 **Nuke City > Build Windows Player** writes the game to `Builds/Windows`.
 A built player also takes `--race`, `--time-trial`, `--circuit=ObalendeLoop`,
 `--laps=2` and `--opponents=5` on its command line, to start straight in.

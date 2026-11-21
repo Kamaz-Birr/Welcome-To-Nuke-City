@@ -364,7 +364,7 @@
     margin: 0;
 }
 
-/* Race: position beside the lap panel, the running order under it, start lights */
+/* Race: position beside the lap panel, the running order down the left edge, start lights */
 
 .race-pos {
     position: absolute;
@@ -401,12 +401,15 @@
     margin: 0;
 }
 
+/* the running order down the left edge, under the lap panel and its split card */
 .standings {
     position: absolute;
-    left: 392px;
-    top: 176px;
+    left: 20px;
+    top: 246px;
     width: 250px;
     padding: 6px 10px;
+    border-left-width: 4px;
+    border-left-color: rgb(255, 194, 0);
 }
 
 .standing-row {

@@ -121,8 +121,7 @@ namespace NukeCity.Editor
             circuit.catalog = BuildCircuitCatalog();
             circuit.opponentPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CarBuilder.PrefabPath);
 
-            // pause and results, over the HUD, driven by mouse or pad
-            PlaceEventSystem();
+            // pause and results, over the HUD, driven by mouse, keys or pad (no EventSystem: see the note below BuildAll)
             var overlayGo = new GameObject("Race Menus");
             var overlay = overlayGo.AddComponent<UIDocument>();
             overlay.panelSettings = HudPanelSettings();
@@ -238,7 +237,6 @@ namespace NukeCity.Editor
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.047f, 0.043f, 0.07f);
             camGo.AddComponent<AudioListener>();
-            PlaceEventSystem();
             var go = new GameObject("Main Menu");
             var doc = go.AddComponent<UIDocument>();
             doc.panelSettings = HudPanelSettings();
@@ -260,13 +258,12 @@ namespace NukeCity.Editor
             BuildMenu();
         }
 
-        /// <summary>Carries mouse, keyboard and pad navigation to UI Toolkit menus.</summary>
-        static void PlaceEventSystem()
-        {
-            var es = new GameObject("EventSystem");
-            es.AddComponent<UnityEngine.EventSystems.EventSystem>();
-            es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
-        }
+        // No EventSystem in either scene, on purpose. With one, UI Toolkit takes
+        // keys and pad only once the EventSystem has the menu's panel selected,
+        // which takes a mouse click: from a pad the menus were dead. Without
+        // one, UI Toolkit reads the Input System itself, through the UI map of
+        // the project-wide actions (Assets/InputSystem_Actions.inputactions):
+        // keep that asset.
 
         // ------------------------------------------------------------------
         // Shared pieces

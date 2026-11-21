@@ -8,8 +8,8 @@ namespace NukeCity.UI
 {
     /// <summary>
     /// The screens over a race: pause (Esc or Start) and, after the flag, the
-    /// results. Both work with the mouse or a pad (an EventSystem in the scene
-    /// carries the pad's navigation to UI Toolkit).
+    /// results. Both work with the mouse, the keys or a pad: UI Toolkit reads
+    /// the Input System's UI actions itself (there is no EventSystem).
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public class RaceMenus : MonoBehaviour
@@ -77,6 +77,11 @@ namespace NukeCity.UI
                 string mode = RaceSetup.Mode switch { RaceMode.Race => "Race", RaceMode.TimeTrial => "Time trial", _ => "Free drive" };
                 _pauseSub.text = $"{mode}  ·  {name}";
                 _resume.Focus();
+            }
+            else
+            {
+                // let go of the hidden button: A is the throttle as well as "select"
+                _resume.Blur();
             }
         }
 
