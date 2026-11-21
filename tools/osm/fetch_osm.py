@@ -7,8 +7,8 @@ OpenStreetMap through the Overpass API: roads, buildings, water and
 coastline, parks, trees, and named landmarks. The data is ODbL: credit
 "(c) OpenStreetMap contributors" wherever the game shows it.
 
-The raw file sits in data/osm/, which Godot ignores; tools/osm/build_track.py
-turns it into the track file the game loads.
+The raw file sits in data/osm/, outside Unity's Assets folder;
+tools/osm/build_track.py turns it into the track files the game loads.
 """
 import argparse
 import json

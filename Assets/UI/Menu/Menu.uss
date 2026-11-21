@@ -1,0 +1,309 @@
+/* Menus: the title screen, and the pause and results screens over a race.
+   Sizes are in 720p units, like the HUD: the panel scales with the window. */
+
+.hidden {
+    display: none;
+}
+
+.row {
+    flex-direction: row;
+}
+
+.panel {
+    background-color: rgba(15, 13, 23, 0.86);
+}
+
+/* Buttons: dark slabs with a yellow edge when chosen (mouse or pad) */
+
+.menu-button {
+    width: 260px;
+    height: 44px;
+    margin: 0 0 8px 0;
+    padding: 0 18px;
+    -unity-text-align: middle-left;
+    font-size: 19px;
+    -unity-font-style: bold;
+    color: rgba(255, 255, 255, 0.88);
+    background-color: rgba(15, 13, 23, 0.86);
+    border-width: 0;
+    border-left-width: 4px;
+    border-left-color: rgba(255, 255, 255, 0.18);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.menu-button:hover,
+.menu-button:focus {
+    color: rgb(15, 13, 23);
+    background-color: rgb(255, 194, 0);
+    border-left-color: rgb(255, 255, 255);
+}
+
+.menu-button:active {
+    background-color: rgb(255, 214, 80);
+}
+
+.menu-button:disabled {
+    color: rgba(255, 255, 255, 0.3);
+}
+
+.primary {
+    border-left-color: rgb(255, 194, 0);
+}
+
+/* The title screen */
+
+.menu {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    padding: 56px 64px 40px 64px;
+    background-color: rgb(12, 11, 18);
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.stripe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 10px;
+    background-color: rgb(255, 194, 0);
+}
+
+.brand {
+    margin-bottom: 40px;
+}
+
+.brand-top {
+    font-size: 22px;
+    letter-spacing: 6px;
+    color: rgba(255, 255, 255, 0.7);
+    padding: 0;
+    margin: 0;
+}
+
+.brand-title {
+    font-size: 72px;
+    -unity-font-style: bold;
+    color: rgb(255, 194, 0);
+    padding: 0;
+    margin: -6px 0 0 0;
+}
+
+.brand-sub {
+    font-size: 18px;
+    letter-spacing: 10px;
+    color: rgba(255, 255, 255, 0.85);
+    padding: 0;
+    margin: 0;
+}
+
+.page {
+    flex-grow: 1;
+}
+
+.page-title {
+    font-size: 26px;
+    -unity-font-style: bold;
+    color: rgb(255, 194, 0);
+    margin: 0 0 14px 0;
+    padding: 0;
+}
+
+.circuit-row {
+    flex-grow: 1;
+    margin-bottom: 16px;
+}
+
+.circuit-list {
+    width: 300px;
+    margin-right: 24px;
+}
+
+.circuit-button {
+    width: 300px;
+}
+
+.circuit-detail {
+    flex-grow: 1;
+    max-width: 640px;
+    padding: 16px 20px;
+    border-left-width: 4px;
+    border-left-color: rgb(255, 194, 0);
+}
+
+.preview {
+    height: 300px;
+    margin-bottom: 12px;
+}
+
+.detail-name {
+    font-size: 26px;
+    -unity-font-style: bold;
+    margin: 0;
+    padding: 0;
+}
+
+.detail-info {
+    font-size: 15px;
+    color: rgb(255, 194, 0);
+    margin: 4px 0 8px 0;
+    padding: 0;
+}
+
+.detail-blurb {
+    font-size: 15px;
+    white-space: normal;
+    color: rgba(255, 255, 255, 0.78);
+    margin: 0;
+    padding: 0;
+}
+
+.buttons-row .menu-button {
+    margin-right: 12px;
+}
+
+.option {
+    width: 520px;
+    margin: 0 0 12px 0;
+    font-size: 16px;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.option Label {
+    color: rgba(255, 255, 255, 0.9);
+    min-width: 160px;
+}
+
+.controls-title {
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: rgb(255, 194, 0);
+    margin: 18px 0 6px 0;
+    padding: 0;
+}
+
+.controls-text {
+    font-size: 14px;
+    white-space: normal;
+    color: rgba(255, 255, 255, 0.8);
+    margin: 0 0 18px 0;
+    padding: 0;
+}
+
+.loading {
+    position: absolute;
+    right: 64px;
+    bottom: 40px;
+    font-size: 24px;
+    -unity-font-style: bold;
+    color: rgb(255, 194, 0);
+}
+
+.menu-credit {
+    position: absolute;
+    left: 64px;
+    bottom: 16px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.45);
+    padding: 0;
+    margin: 0;
+}
+
+/* Over a race: pause and results */
+
+.overlay {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.45);
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.menu-panel {
+    padding: 22px 28px 16px 28px;
+    background-color: rgba(15, 13, 23, 0.94);
+    border-left-width: 4px;
+    border-left-color: rgb(255, 194, 0);
+}
+
+.menu-title {
+    font-size: 30px;
+    -unity-font-style: bold;
+    color: rgb(255, 194, 0);
+    margin: 0 0 4px 0;
+    padding: 0;
+}
+
+.menu-sub {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.7);
+    margin: 0 0 14px 0;
+    padding: 0;
+}
+
+.results-table {
+    margin-bottom: 16px;
+}
+
+.result-row {
+    flex-direction: row;
+    height: 30px;
+    align-items: center;
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.result-head {
+    height: 24px;
+}
+
+.result-head Label {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.result-row Label {
+    font-size: 16px;
+    margin: 0;
+    padding: 0;
+}
+
+.result-pos {
+    width: 44px;
+    -unity-font-style: bold;
+}
+
+.result-swatch {
+    width: 5px;
+    height: 18px;
+    margin-right: 10px;
+}
+
+.result-name {
+    width: 200px;
+}
+
+.result-time {
+    width: 120px;
+    -unity-text-align: middle-right;
+}
+
+.result-best {
+    width: 120px;
+    -unity-text-align: middle-right;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.result-you Label {
+    color: rgb(255, 194, 0);
+}

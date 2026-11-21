@@ -1,32 +1,59 @@
 # Welcome to Nuke City
 
 A car racing game: Gran Turismo (PSX) handling and structure, a smattering of
-WipEout attitude, a clean realistic look on top of honest physics. Tracks come from
-real Nigerian roads. Godot 4.7.2, desktop first.
+WipEout attitude, a clean realistic look on top of honest physics. Tracks come
+from real Nigerian roads. **Unity 6 (6000.6.7f1), URP**, desktop first.
 
-**Where it is now:** one car, the *Nuke Hatch*, generated in Blender, and
-one circuit: **Lagos Island**, 16.4 km of real streets threaded through a
-57 km network of Lagos Island and Ikoyi roads, all built from
-OpenStreetMap, with the city around it. The flat tuning ground is still
-there for handling work.
+**Where it is now:** a title screen, three modes (a race against five AI
+drivers, a time trial and free drive) and four circuits cut from a 57 km
+network of real Lagos Island and Ikoyi roads, all built from OpenStreetMap,
+with the city around them: the **Obalende Loop** (3.2 km), the **Marina Run**
+(6.0 km), the **Island Loop** (6.7 km) and the **Lagos Island Grand Prix**
+(16.4 km). One car so far, the *Nuke Hatch*, generated in Blender. The flat
+tuning ground is still there for handling work.
+
+This is the Unity fork of the Godot 4.7 version, ported to C# with its git
+history kept. Everything the Godot game did, the Unity one does: the same car
+physics and tuning, controls, HUD, minimap, street sectors, circuit and tests.
+The Godot project stays where it was, unchanged, for reference.
 
 ## Run it
 
-Open the folder in Godot 4.7.2 and press Play. The main scene is the
-circuit, `scenes/tracks/lagos_island.tscn`; the tuning ground is
-`scenes/testbed/testbed.tscn`.
+Open the folder in Unity 6000.6.7f1 (Unity Hub, or `unity open .` with Unity's
+command-line tool) and press Play in one of:
 
-It runs exclusive fullscreen at the monitor's own resolution: 3840×2160 on
-a 4K screen. **Alt+Enter** switches to a window and back. The window first
-opens at the largest standard 16:9 size that fits, which is 2560×1440 on a
-4K screen. If you move or resize it, it comes back where you left it. The layout is designed at
-1280×720 and scaled up, so the HUD keeps its proportions and stays sharp
-at any resolution. The 3D view renders at the full native resolution. At
-4K on a TITAN RTX, driving the Lagos Island circuit takes about 10.4 ms of
-GPU time per frame (94 fps with vsync off), so it holds a solid 60 Hz. A
-weaker GPU will want the screen-space effects and shadow size turned down
-(see below). To start in a window
-every time, set Project Settings > Display > Window > Size > Mode to Windowed.
+- `Assets/Scenes/Menu.unity`: the title screen (the first scene in a build).
+  Choose **Race**, **Time Trial** or **Free Drive**, then a circuit;
+- `Assets/Scenes/LagosIsland.unity`: the race scene on its own, driving freely
+  on the Grand Prix circuit (the menu loads it with the circuit and mode chosen);
+- `Assets/Scenes/Testbed.unity`: the tuning ground.
+
+**Nuke City > Build Windows Player** writes the game to `Builds/Windows`.
+A built player also takes `--race`, `--time-trial`, `--circuit=ObalendeLoop`,
+`--laps=2` and `--opponents=5` on its command line, to start straight in.
+
+A race starts from a grid, two by two (single file on a narrow street), with
+you at the back: five lights come on over three seconds, and go out. The AI
+drivers race in the same car on the same physics. They hold a line, pass on
+whichever side leaves room, back off behind a car where there isn't any, and
+are spread in pace from pole to the back. Positions, gaps and the running
+order are on screen; the results come up after the flag.
+
+In the Editor the keyboard only reaches the game while the Game view has focus
+(the Input System's default): if the car ignores the keys, click in the Game
+view. A pad works either way.
+
+The project enters Play mode without reloading scripts (Project Settings >
+Editor > Enter Play Mode Settings), so it starts quickly, but statics keep
+their values from one Play session to the next. Anything static that a session
+changes is reset in a `[RuntimeInitializeOnLoadMethod(SubsystemRegistration)]`
+method beside it (see `DrivingActions.ResetStatics`); new statics need the same.
+
+A build runs exclusive fullscreen at the monitor's own resolution. **Alt+Enter**
+switches to a window and back; the window first opens at the largest standard
+16:9 size that fits (2560×1440 on a 4K screen) and comes back where you left
+it. The HUD is laid out at 1280×720 and scales with the window's height, so it
+keeps its proportions at any resolution.
 
 | Keyboard | Xbox 360 pad | |
 | --- | --- | --- |
@@ -35,61 +62,61 @@ every time, set Project Settings > Display > Window > Size > Mode to Windowed.
 | Q | LB | reverse: R goes in once the car is all but stopped (under 7 km/h), and the throttle takes it back to first the same way |
 | A D / ← → | left stick | steer |
 | Space | B | handbrake |
-| R | Y | reset the car (on a circuit: back onto the road where you left it, facing the right way, even from the ground after going over a barrier) |
+| R | Y | reset the car (on a circuit: back onto the road where you left it, facing the right way) |
 | | right stick | look around |
 | C | right stick click | look back |
-| F1 | Back | tire telemetry |
+| F1 | Back | tyre telemetry |
+| Esc | Start | pause (resume, restart, quit to the menu) |
 | Alt+Enter | | fullscreen / window |
 
 ### Controllers
 
-Built and tested for a wired Xbox 360 pad on Windows. Godot reads it
-through XInput as "XInput Controller" with a known mapping, so it works on
-plugging in, with no setup. Other XInput pads (Xbox One and Series) use the
-same layout.
+Built and tested for a wired Xbox 360 pad on Windows, read through the Input
+System; other XInput pads (Xbox One and Series) use the same layout.
 
-- **Analog where it matters.** Triggers give partial throttle and brake.
-  The stick steers through a curve (finer near the centre, full lock at
-  the edge), with a rate limit standing in for turning a real wheel.
-  Keys are ramped in instead, so the keyboard doesn't feel like a switch.
+- **Analog where it matters.** Triggers give partial throttle and brake. The
+  stick steers through a curve (finer near the centre, full lock at the edge),
+  with a rate limit standing in for turning a real wheel. Keys are ramped in
+  instead, so the keyboard doesn't feel like a switch.
 - **Rumble.** The heavy left motor carries locked wheels, landings and
-  crashes. The light right motor carries wheelspin, sliding past the
-  limit of grip, ABS working and the rev limiter. It stays quiet while
-  you're on the keyboard or the window is in the background.
-- **Prompts follow your hands.** The hint along the bottom shows pad
-  buttons or keys, whichever you touched last. Plugging in or pulling out
-  a pad shows a message, and pulling it out mid-corner lets go of the
-  throttle.
-- **Stick drift.** The steering deadzone is 0.15. If the car pulls to one
-  side with your hands off, open telemetry (F1 / Back): the `pad` line
-  shows the raw stick reading next to what the car gets. Raise the
-  deadzone in Project Settings > Input Map if it reads above 0.15 at rest.
+  crashes. The light right motor carries wheelspin, sliding past the limit of
+  grip, ABS working and the rev limiter. It stays quiet while you're on the
+  keyboard or the window is in the background.
+- **Prompts follow your hands.** The hint along the bottom shows pad buttons
+  or keys, whichever you touched last. Plugging in or pulling out a pad shows
+  a message, and pulling it out mid-corner lets go of the throttle.
+- **Stick drift.** The steering deadzone is 0.15 (`Assets/Scripts/Input/DrivingActions.cs`,
+  where every binding lives). Telemetry (F1 / Back) shows the raw stick next to
+  what the car gets.
 
 Start isn't bound yet; it's kept for a pause menu.
 
 ## How it fits together
 
 ```
-blender/make_nuke_hatch.py   generates the car (the source of truth for its shape)
-assets/cars/nuke_hatch/      the exported .glb Godot imports
-cars/nuke_hatch/             the drivable car: body, collision, tuning numbers
-src/vehicle/                 tire model, wheel, vehicle (suspension, engine, gearbox)
-src/app/                     fullscreen / window switching (ScreenMode autoload)
-src/camera/                  chase camera
-src/input/                   pad tracking and rumble (Gamepad autoload), input shaping
-src/fx/                      materials: the car's finishes by name, shared surface grain (Look)
-src/ui/                      tachometer, telemetry, lap times and the course map
-src/world/                   the testbed, and the circuit scene's script
-src/track/                   builds a circuit from track data: road, barriers, barricades, arrow boards, side roads, city
-src/race/                    lap timer, and the autopilot the lap test and --demo use
-scenes/tracks/               the circuits
-blender/make_props.py        palm and shade tree (assets/props/; its street lamp is no longer placed)
-tools/osm/                   OpenStreetMap download, road tracer, circuit picker, track builder
-data/osm/                    the raw OSM download (Godot ignores this folder)
-data/tracks/lagos_island/    network.json (the painted roads), route.json (the circuit) and the built track files
-tests/                       headless handling, controller, circuit and off-track tests
-tools/                       one-off project setup scripts
+Assets/Scripts/Vehicle/     tyre model, wheel, vehicle (suspension, engine, gearbox)
+Assets/Scripts/Input/       the input actions, input shaping, pad tracking and rumble
+Assets/Scripts/CameraRig/   chase camera
+Assets/Scripts/Track/       builds a circuit from track data: road, barriers, barricades, boards, side roads, city
+Assets/Scripts/Race/        lap and sector timer, autopilot, the circuit scene's script
+Assets/Scripts/World/       the testbed, materials, mesh building, noise textures
+Assets/Scripts/App/         fullscreen / window switching
+Assets/UI/Hud/              the HUD (UI Toolkit): tachometer, telemetry, lap panel, splits, minimap
+Assets/Shaders/             URP shaders for the generated surfaces (road, ground, buildings, boards, concrete)
+Assets/Editor/              builds the car prefab and the scenes from code (menu: Nuke City)
+Assets/Tests/PlayMode/      handling, controller, circuit, off-track and junction tests
+Assets/Models/              the .glb files the Blender scripts export (imported with glTFast)
+Assets/Tracks/LagosIsland/  network.json, route.json and the built track files
+blender/                    the scripts that generate the car and props (the source of truth for their shapes)
+tools/osm/                  OpenStreetMap download, road tracer, circuit picker, track builder
+data/osm/                   the raw OSM download
 ```
+
+The scenes, the car prefab and their materials are outputs: **Nuke City >
+Build Car Prefab / Build Testbed Scene / Build Lagos Island Scene** make them
+from `Assets/Editor/*.cs`, and **Apply Project Settings** sets the physics
+layers (6 World, 7 Vehicles, 8 Props), the 120 Hz physics step and the window.
+Change the code and re-run them rather than editing the scenes by hand.
 
 The car's wheels are found by name (`Wheel_FL`, `Wheel_FR`, `Wheel_RL`,
 `Wheel_RR`) in the imported model. Their positions and radius become the
@@ -98,302 +125,208 @@ physics too.
 
 ### Physics in one paragraph
 
-Not Godot's `VehicleBody3D`. The car is a `RigidBody3D` with four raycast
-wheels: spring, damper and anti-roll bars; a Pacejka "magic formula" tire with
-load sensitivity and combined slip; wheel spin integrated in substeps so it
-stays stable at low speed; an engine with a torque curve, a slipping launch
-clutch, a five-speed automatic and reverse; ABS and traction control; drag,
-downforce and rolling resistance. Jolt runs it at 120 Hz.
+Not Unity's `WheelCollider`. The car is a `Rigidbody` with four raycast wheels:
+spring, damper, anti-roll bars and a rubber bump stop; a Pacejka "magic
+formula" tyre with load sensitivity and combined slip; wheel spin integrated in
+substeps so it stays stable at low speed; an engine with a torque curve, a
+slipping launch clutch, a five-speed automatic and reverse; ABS and traction
+control; drag, downforce and rolling resistance. PhysX runs it at 120 Hz. The
+controls are read once a frame (in `Update`) and the physics uses them every
+step.
 
 ### Looks in one paragraph
 
-Physically based materials under a physical sky (a clear, slightly hazy
-Lagos afternoon, `scenes/environments/day.tres`), with ACES tonemapping,
-screen-space ambient occlusion, indirect light and reflections, aerial-
-perspective fog, and an 8192 px four-cascade sun shadow. Models are low-poly
-but smooth-shaded with sharp creases, so the car's clear-coated paint
-carries clean reflections. `Look.apply_car` gives the imported car its
-paint, glass, chrome and rubber by material name. Generated geometry
-(road, barriers, bridges, buildings, ground) gets its detail from shaders:
-asphalt grain and rubbered-in wheel tracks, windows with sky in the glass
-and the occasional drawn blind, weathering on the walls, and a murky lagoon
-with drifting ripples. Noise textures made at load time supply the grain.
-The costly settings live in Project Settings > Rendering (shadow size, SSAO
-and SSIL quality, MSAA plus SMAA) and in the environment (SSR, SSIL).
+URP with physically based materials under a procedural sky, ACES tonemapping,
+SSAO, bloom, exponential fog, and a 4096 px four-cascade sun shadow reaching
+300 m. The car's paint, glass, headlights and taillights are clear-coated
+(URP Complex Lit). Generated geometry (road, barriers, bridges, buildings,
+ground) gets its detail from the game's own URP shaders, which share one pass
+layout (`Assets/Shaders/Include`): asphalt grain and rubbered-in wheel tracks,
+windows with sky in the glass and the occasional drawn blind, weathering on the
+walls, and a murky lagoon with drifting ripples. Noise textures made at load
+time supply the grain.
+
+## Coordinates
+
+Unity is left-handed with z north; the Godot version was right-handed with z
+south. The track data files keep Godot's frame, and `Track.FromData` turns
+every z round as it reads them, so the island isn't mirrored and left and right
+of a road stay the same. Headings in the data turn the same way
+(`Track.HeadingFromData`).
 
 ## Rebuild the car
 
 ```
-"E:\Programs\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python blender/make_nuke_hatch.py -- --glb assets/cars/nuke_hatch/nuke_hatch.glb --blend blender/nuke_hatch.blend --preview blender/previews/nuke_hatch
+"E:\Programs\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python blender/make_nuke_hatch.py -- --glb Assets/Models/NukeHatch/nuke_hatch.glb --blend blender/nuke_hatch.blend --preview blender/previews/nuke_hatch
 ```
 
-This writes the .glb Godot imports, a .blend you can open to look at it, and
-front, rear and side preview renders. Edit the script, not the .blend. The
+Then **Nuke City > Build Car Prefab**. Edit the script, not the .blend: the
 .blend is regenerated every time.
 
-## Check the physics and the controls
+## Tests
+
+The tests are Unity Test Framework play mode tests in
+`Assets/Tests/PlayMode`. Run them from **Window > General > Test Runner**
+(PlayMode), or from the command line with Unity's CLI while the project is
+open:
 
 ```
-"F:\Programs_\Godot\Godot_4.7\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 120 res://tests/handling_test.tscn
-"F:\Programs_\Godot\Godot_4.7\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 120 res://tests/input_test.tscn
+unity command test run --mode playmode --async-tests true
+unity command test status
 ```
 
-Both exit non-zero on failure.
+Each test prints a table of every number it checks against the range it must
+fall in; the table is the failure message when one fails.
 
-The handling test settles the car, launches it, brakes it, corners it gently
-and at the limit, and backs it up, then checks each number against a
-plausible range. Run it after any change to `src/vehicle/` or the car's
-tuning. Current results:
+**Handling** settles the car, launches it, brakes it, corners it gently and at
+the limit, and backs it up. Run it after any change to `Assets/Scripts/Vehicle/`
+or the car's tuning. Its ranges are the Godot version's, unchanged, and the
+Unity car lands where the Godot one did:
 
 | | |
 | --- | --- |
-| Spring load vs weight | 0.999 |
+| Spring load vs weight | 1.000 |
 | Front weight | 55% |
 | 0–100 km/h | 8.8 s |
-| 100–0 km/h | 37 m, 1.06 g |
+| 100–0 km/h | 37 m, 1.07 g |
 | Steady corner, 60 km/h | 0.62 g |
 | Limit grip | 1.02 g |
 | Creep at rest | 0.000 m |
 
-The circuit test drives a whole lap of Lagos Island on the autopilot. It
-checks that the track matches the OSM route's length and that the lap
-counts. It also checks that the car never brushes a barrier, leaves the
-ground, tips over or gets stuck. Run it after changing the track data or
-`src/track/`:
+**Controller** plugs in a fake pad (the Input System's test fixture) and checks
+deadzones, the steering curve, every button, switching between keyboard and
+pad, the look camera, each rumble source (and that the pad receives it), and
+pulling the pad out with the throttle held.
+
+**Circuit** drives a whole lap of Lagos Island on the autopilot, at 100 times
+speed (about 10 s). It checks that the track matches the OSM route's length,
+that the lap and every street's split count, and that the car never leaves the
+ground, tips over or gets stuck. It then runs the car into the barriers, at
+street level and on a viaduct, and checks it slides along them. The autopilot's
+lap is about 9:56 (99 km/h average).
+
+**Off track** throws the car over the barrier at street level and off the top
+of a viaduct, far from the middle of the map, and checks it lands, stays down
+(it rebounds well under a metre from a 12 m fall) and that reset puts it back on
+the road. It drops the car below the ground and past its far edge, where the
+circuit resets it by itself. It checks the streets, the minimap, the sector
+times and their splits, and drives into a breakable barricade (the car goes
+through) and a fixed one (it stops).
+
+**Junctions** looks for holes where roads meet, which a car could drop through,
+and for roads drawn over each other at the same height, which flicker. There
+are no holes beside the circuit; fifteen known points remain beside the other
+roads, in the interchanges' slip roads, and the test stops that number growing.
+
+**Race** runs a race on the Obalende Loop: six cars from the grid, two laps,
+your car driven by an AI driver too, at 20 times speed. It checks that the
+lights hold every car still and then let them go, that every car finishes,
+that none needs resetting more than once or tips over, that positions and laps
+count and that the results come up. A race takes about 4 minutes of driving,
+with the field 20 to 30 seconds apart at the flag.
+
+## Screenshots and demo from a build
+
+A built player takes these options:
 
 ```
-"F:\Programs_\Godot\Godot_4.7\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 120 res://tests/circuit_test.tscn
-```
-
-The autopilot's lap is about 10:00 (98 km/h average). It drives tidily, not
-quickly, and touches a barrier now and then in the single-lane streets,
-which are 5 m wide. The lap takes a few minutes to run, so it is worth
-running in the background.
-
-The off-track test throws the car over the barrier at street level and off
-the top of a viaduct, both far from the middle of the map. It checks that
-the car lands on the ground and stays there, and that reset puts it back on
-the road where it left, facing round the lap. It also drops the car below the
-ground and past the far edge of it, where the circuit resets the car by
-itself, and checks that the lap timer finds the car again after a reset.
-It carries the car round one street at set speeds to check the sector
-times, the deltas against the best, and NO TIME for leaving the road or a
-reset partway. Last, it drives into a breakable barricade at 50 km/h (the car goes through
-and keeps going) and into a fixed one (it stops):
-
-```
-"F:\Programs_\Godot\Godot_4.7\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 120 res://tests/off_track_test.tscn
-```
-
-The ground's collision is a grid of flat squares reaching 5 km past the map,
-not a `WorldBoundaryShape3D`. Under Jolt a world boundary covers only a 2 km
-square (`physics/jolt_physics_3d/limits/world_boundary_shape_size`), and most
-of this circuit lies outside that.
-
-The junction test looks for holes where roads meet, which a car could
-drop through. It also looks for roads drawn over each other at the same
-height, which flicker. At every opening in the circuit's barrier, and along
-every edge of the other roads with no barrier, it walks out a step at a
-time, looking straight down, until a barrier stops it.
-
-```
-"F:\Programs_\Godot\Godot_4.7\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 120 res://tests/junction_test.tscn
-```
-
-There are no holes beside the circuit. Sixteen known points remain beside
-the other roads, all off the circuit behind its barricades, in the
-interchanges' slip roads at Ikoyi, Awolowo Road, Onikan, Eko Bridge and
-Third Axial Road. The test stops that number growing. It also counts, but
-doesn't fail on, steps of up to 1.5 m down onto another road. These are
-where OSM maps two roads overlapping at different heights, such as the two
-carriageways of a ramp.
-
-The controller test plugs in a fake Xbox 360 pad and checks deadzones,
-the steering curve, every button, switching between keyboard and pad,
-the look camera, each rumble source, and pulling the pad out with the
-throttle held. Run it after touching `src/input/`, the input map, or the
-camera.
-
-## Screenshots without opening the editor
-
-```
-Godot_v4.7.2-stable_win64_console.exe --path . --fixed-fps 60 -- --showcase --window=1280x720 --shot=shot.png --shot-frame=90
-Godot_v4.7.2-stable_win64_console.exe --path . --fixed-fps 60 -- --demo --window=1280x720 --shot=shot.png --shot-frame=200
-```
-
-Leave out `--window=1280x720` for a fullscreen 4K shot. (Godot's own
-`--windowed` and `--resolution` flags don't override exclusive fullscreen,
-so the testbed has its own option.)
-
-`--showcase` parks the car in front of a fixed camera; `--demo` lets it drive
-itself down the straight. Those two are for the testbed. The circuit is the
-main scene, so give its path to get the circuit:
-
-```
-Godot_v4.7.2-stable_win64_console.exe --path . --fixed-fps 60 res://scenes/tracks/lagos_island.tscn -- --window=1280x720 --at=2000 --shot=shot.png --shot-frame=100
+WelcomeToNukeCity.exe -screen-fullscreen 0 -screen-width 1280 -screen-height 720 --demo --shot=shot.png --shot-frame=200
 ```
 
 On the circuit, `--at=<metres>` starts the car that far round the lap,
-`--demo` hands it to the autopilot, `--aerial=<metres>` puts a fixed
-camera that high over the island, and `--cam=x,y,z,tx,ty,tz` puts one
-anywhere, looking at a point.
+`--demo` hands it to the autopilot, `--aerial=<metres>` puts a fixed camera
+that high over the island, and `--cam=x,y,z,tx,ty,tz` puts one anywhere,
+looking at a point. On the testbed, `--demo` drives it down the straight and
+`--showcase` parks it in front of a fixed camera.
 
 ## The Lagos Island circuit
 
-**The roads.** Only the roads painted red on a map of Lagos Island and
-Ikoyi exist in the game: 57 km of them, matched onto OpenStreetMap. That
-includes every carriageway of every dual carriageway, and every slip road
-and cloverleaf loop the paint covers. Each keeps its real width and height.
-Streets that weren't painted aren't built, so the ground runs between the
-buildings there. All the other painted roads can be driven too, and they
-have their own barriers.
+**The roads.** Only the roads painted red on a map of Lagos Island and Ikoyi
+exist in the game: 57 km of them, matched onto OpenStreetMap. That includes
+every carriageway of every dual carriageway, and every slip road and cloverleaf
+loop the paint covers. Each keeps its real width and height. All the other
+painted roads can be driven too, and they have their own barriers.
 
-**The circuit** is the longest, twistiest loop through those roads that a
-car can drive: 16.4 km, clockwise. The search tried every loop and kept
-the best one that:
+**The circuit** is the longest, twistiest loop through those roads that a car
+can drive: 16.4 km, clockwise. It passes each junction once, never crosses
+itself at street level (it goes over itself once, on a flyover), uses one
+carriageway of any road, and makes no turn sharper than a car can take. The
+roads are closed for the race, so it runs against the one-way direction where
+that makes it longer. From the line it goes along **New Marina Road**, over the
+**Apongbon bridge** slip road, into the old town's market streets (5 m wide in
+places), down **Old Marina Street**, through the **Tafawa Balewa Square**
+zigzag, across the island on **Bamgbose Street**, up onto the **Ring Road** 12 m
+over the lagoon shore, and back down New Marina Road to the line.
 
-- passes each junction only once;
-- never crosses itself at street level (it goes over itself once, on a
-  flyover);
-- uses only one carriageway of any road;
-- makes no turn sharper than a car can take.
+**Barriers** are low concrete dividers, 0.7 m high, so you can see over them,
+but they stop the car up to 1.3 m, so it slides along them rather than riding
+over. **Breakable barricades** (red and white water barriers, 39 of them) close
+the other roads where they leave the circuit; a car smashes through and drives
+on into the network. Every barricade stands clear of the circuit's road at its
+own level; where a side road runs alongside the circuit without ever getting
+clear of it, its row is cut short of the circuit's edge. **Fixed barricades** (concrete and a ROAD CLOSED board, 15)
+close the roads for good where the paint stops: the bridges off the island,
+Osborne, Ikoyi and Awolowo Roads, and the road south to Victoria Island.
+**Arrow boards** stand on the outside of every corner.
 
-Corners and climbs count for extra, not just length. The roads are closed
-for the race, so the loop runs against the one-way direction where that
-makes it longer (7 km of it). From the line it goes:
+**Bridges** are decks on pillars wherever OpenStreetMap has a bridge, and
+wherever the circuit is raised over another road (a ramp's edge over a slip
+road); elsewhere a raised stretch is an embankment, walled down to the ground.
+No pillar stands on a road below it: the track builder moves each one along
+until it is clear. Where the circuit crosses itself (the Ring Road flyover over
+Third Axial Road), the builder looks at the circuit at each road's own height,
+not at the deck overhead.
 
-- along **New Marina Road** and round the Marina Roundabout, up Adeniji
-  Adele Road and over the **Apongbon bridge** slip road, 6 m up;
-- into the old town: Broad Street, Issa Williams Street, then **Balogun
-  and Martin Streets** through the markets, 5 m wide in places;
-- down **Old Marina Street** (1.6 km), into the **Campbell Street and
-  Tafawa Balewa Square zigzag**, and round Onikan onto Awolowo Road;
-- King George V Road, Igbosere Road and Simpson Street, then
-  **Bamgbose Street** cutting diagonally across the island for 1.2 km;
-- Nnamdi Azikiwe Street and **Idumagbo Avenue**, then round a cloverleaf
-  loop and up onto the **Ring Road**, 12 m over the lagoon shore;
-- through the slip roads at Obalende, and back down the Ring Road and New
-  Marina Road to the line.
+**The course map**, top right, shows the lap north-up: the circuit in blue, the
+other roads in grey, the start/finish line in white, the car as a yellow arrow.
 
-| | |
-| --- | --- |
-| Length | 16.43 km (the OSM roads measure 16.68 km; rounding off the corners at junctions takes off 1.5 %) |
-| Width | 12.5 m on the three-lane stretches, 5 m in the market streets. It widens to 8 to 9 m in the tightest corners, which are junctions on the ground |
-| Bridges | 4 spans, at 6 m per OSM layer. Ramps are graded at 4.5 % on the OSM roads; the steepest on the circuit is 6 %, where the corners are rounded off |
-| Tightest corner | about 11 m radius (bends that came out tighter, cutting through a junction, are eased to 12 m) |
-| Junction corners | 14, plus a cloverleaf loop and the slip roads |
+**Streets are the sectors.** The street the car is on lights up green on the
+map and the lap readout names it; the lap runs along 35 streets. Each is timed
+from where the car drives into it to where it drives out. The lap panel shows
+the sector, your best on that street, and the **ideal lap** (every street's
+best added up). A split card shows each street's time against its best, green
+for a new best, red when slower. A street left down a side road, cut through a
+barricade or reset partway shows NO TIME.
 
-**Barriers.** The barriers along every road are low concrete dividers,
-0.7 m high, so you can see over them. They still stop the car up to
-1.3 m, so it slides along them rather than riding over.
-
-**Where roads meet**, `build_track.py` joins them like this:
-- **Side roads under the circuit.** A road that leaves the circuit carries
-  on under it for as long as any of its width still reaches past the
-  circuit's edge. A road peeling off at a shallow angle has its centre
-  inside the circuit for a long way. Cut at the centre, its far side used
-  to leave a wedge-shaped hole down to the ground.
-- **Road ends.** An end under the circuit, or at a junction with other
-  roads, runs on past its node by half its width, so there's no square edge
-  with open corners either side.
-- **Circuit barriers.** The circuit's barrier opens only where the other
-  road's surface carries on, level with the circuit, for a metre or more
-  past it.
-- **Side-road barriers.** A side road's barrier is left out only where it
-  would stand on the circuit or in another road's lanes, or where another
-  road carries on past its edge.
-- **Layers.** Other roads that overlap each other are drawn in layers, each
-  1.2 cm below the one on top and all under the circuit. Two roads at the
-  same height no longer fight over which one is in front.
-
-**Breakable barricades.** Where another painted road leaves the circuit,
-the barrier opens and a row of red and white plastic water barriers closes
-the road. A car can smash through them and drive on into the network. The
-circuit has 40 of these.
-
-**Fixed barricades.** Where the paint stops, concrete blocks and a ROAD
-CLOSED board close the road for good, and nothing gets past them. There
-are 15, at:
-
-- the bridges off the island: Eko Bridge, Carter Bridge and Third Mainland
-  Bridge;
-- Osborne Road, Ikoyi Road and Awolowo Road;
-- the road south to Victoria Island.
-
-**The course map**, top right, shows the whole lap north-up: the circuit
-in blue, the other painted roads in grey, the start/finish line in white,
-and the car as a yellow arrow pointing the way it's heading. It follows the
-car onto the side roads too, and waits at the map's edge if the car goes
-off it.
-
-**Streets are the sectors.** The street the car is on lights up green on
-the map, end to end, and the lap readout names it. The lap runs along 35
-streets. Its first and last stretches are both New Marina Road, so that one
-counts as a single street running over the start/finish line. A named bit
-of road under 25 m long is part of a junction, not a street of its own, so
-it counts as part of the street before it. A street the lap uses twice, like
-Ring Road, lights up only on the stretch the car is on.
-
-Each street is timed, from where the car drives into it to where it drives
-out into the next. The lap panel, top left, shows:
-- which sector you're on (1 to 35, from the start/finish line);
-- your best time on that street;
-- the **ideal lap**: every street's best added up, once each street has one.
-
-When a street ends, a split card under the panel shows its time and how far
-it was off that street's best. It's green for a new best, red when slower.
-
-A street only gets a time if the car drives in at its start, stays on the
-circuit the whole way and isn't reset. A street left down a side road, cut
-through a barricade or reset partway shows NO TIME. The street the grid is on
-shows nothing on the first lap, because the car joins it partway.
-
-**Arrow boards** stand on the outside of every corner, red with white
-chevrons, facing the cars coming in and pointing the way the road turns.
-One standing in an opening is part of the barricade and goes flying with
-it.
-
-**The city** is only what OSM maps:
-
-- about 18,700 buildings, at their OSM heights or a plausible guess (the
-  Marina towers are tagged, up to 160 m);
-- the rail line (the Blue Line runs on its viaduct along the Marina);
-- parks, pitches, the lagoon and creeks;
-- trees where OSM puts them: single trees, woodland and scrub.
-
-There are no made-up palms or street lamps any more. Lagos Island is
-flat, so heights only come from bridges.
+**The city** is only what OSM maps: about 18,700 buildings, the rail line on
+its viaduct along the Marina, parks, pitches, the lagoon and creeks, and trees
+where OSM puts them.
 
 ### Rebuild it
 
 ```
 python tools/osm/fetch_osm.py data/osm/lagos_island.json --bbox 6.425 3.365 6.478 3.425
-python tools/osm/trace_network.py <map screenshot> data/osm/lagos_island.json data/tracks/lagos_island/network.json
-python tools/osm/road_network.py data/osm/lagos_island.json data/tracks/lagos_island/network.json - 300 0.15 --route=data/tracks/lagos_island/route.json
-python tools/osm/build_track.py data/osm/lagos_island.json data/tracks/lagos_island
+python tools/osm/trace_network.py <map screenshot> data/osm/lagos_island.json Assets/Tracks/LagosIsland/network.json
+python tools/osm/road_network.py data/osm/lagos_island.json Assets/Tracks/LagosIsland/network.json - 300 0.15 --route=Assets/Tracks/LagosIsland/route.json
+python tools/osm/build_track.py data/osm/lagos_island.json Assets/Tracks/LagosIsland
 ```
 
-1. **`fetch_osm.py`** downloads OSM again; skip it to rebuild from the
-   saved download.
-2. **`trace_network.py`** finds the red paint on a map screenshot and fits
-   the screenshot onto OSM's roads, to about 4 m. It then picks out every
-   OSM road the paint runs along, carriageway by carriageway, and writes
-   `network.json`: OSM way ids and the stretch of each that is painted.
-   Only that goes in the project; the screenshot stays out of it. Give it
-   an overlay path as a fourth argument to see what it picked.
-3. **`road_network.py`** searches the network for the circuit, in about a
-   minute, and writes `route.json`. The `0.15` lets the loop run against
-   one-way roads at a 15 % penalty. Leave it out to keep to legal
-   directions; the best legal loop is 12.3 km.
-4. **`build_track.py`** writes the files the game reads when the circuit
-   loads, in about ten seconds:
-   - `track.json`: the racing line, its barriers and arrow boards;
-   - `roads.json`: the other painted roads and the barricades;
-   - `scenery.json`: buildings, rail, pillars and trees;
-   - `ground.png`: the ground map.
+1. **`fetch_osm.py`** downloads OSM again; skip it to rebuild from the saved
+   download.
+2. **`trace_network.py`** finds the red paint on a map screenshot, fits it onto
+   OSM's roads and writes `network.json`. The screenshot stays out of the
+   project.
+3. **`road_network.py`** searches the network for the circuit and writes
+   `route.json`. The `0.15` lets the loop run against one-way roads at a 15 %
+   penalty; leave it out to keep to legal directions (the best legal loop is
+   12.3 km).
+4. **`build_track.py`** writes `track.json`, `roads.json`, `scenery.json` and
+   `ground.png`, which the Track component reads when the circuit loads.
 
-The game reads the `.json` files directly, so an export preset must
-include `*.json` in its non-resource export filter.
+**The shorter circuits** come from the same painted network.
+`find_circuits.py` lists every loop in a length band under the same rules
+(each junction once, every turn drivable), scores them for corners, climbs and
+the variety of roads, and keeps a handful that overlap little, with a sheet of
+small maps to choose from:
+
+```
+python tools/osm/find_circuits.py data/osm/lagos_island.json Assets/Tracks/LagosIsland/network.json --min-km=2.5 --max-km=8 --wrong-way=0.15 --count=6 --overlap=0.5 --preview=circuits.png --out=<folder>
+```
+
+To add one: copy its `circuit_N.route.json` to `Assets/Tracks/<Name>/route.json`
+(set its `name`), copy `network.json` beside it, run `build_track.py` on that
+folder, then **Nuke City > Build Circuit Catalog** (and give it a line in
+`SceneBuilder.CircuitInfo`). The menu offers every circuit in the catalog.
 
 ## Real roads, not Google Maps
 
@@ -403,9 +336,3 @@ attribution, "© OpenStreetMap contributors"). The credit, with the
 openstreetmap.org/copyright link, shows as a card for a few seconds when a
 circuit loads, as OSM's guidelines allow for games. A credits screen should
 carry it too once the game has menus.
-Copernicus or SRTM elevation can be added for hillier places; Lagos Island
-doesn't need it. Cesium was considered and set aside for now. Its useful
-layers are either the same OSM buildings, or Google's photoreal tiles,
-which bring Google's terms back. It also
-has no official Godot plugin. A drivable road needs OSM centre lines
-either way. Google Street View stays useful as visual reference.

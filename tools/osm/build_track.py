@@ -1,6 +1,6 @@
 """Build a circuit, the roads around it and the city from OpenStreetMap.
 
-    python tools/osm/build_track.py data/osm/lagos_island.json data/tracks/lagos_island
+    python tools/osm/build_track.py data/osm/lagos_island.json Assets/Tracks/LagosIsland
 
 Reads, from the track folder:
   network.json  the roads the user painted (tools/osm/trace_network.py)
@@ -16,8 +16,9 @@ Writes into it:
   ground.png    a colour map of the ground: lagoon, parks, pitches, land use
 
 Only painted roads exist in the game. All geometry is OpenStreetMap (ODbL).
-Coordinates are metres in Godot's frame: x east, y up, z south, with the
-origin on the start/finish line.
+Coordinates are metres: x east, y up, z south, with the origin on the
+start/finish line. (That is the Godot version's frame. Unity's z runs north,
+so the game turns every z round as it reads the files; see Track.FromData.)
 
 How the numbers are chosen:
   width   lanes x 3.5 m plus shoulders; untagged roads get typical lane
@@ -240,23 +241,34 @@ sections = []
 for i, nm in enumerate(names):
     if not sections or sections[-1]["name"] != nm:
         sections.append({"from": round(s_of[i], 1), "name": nm})
+# A bridge across the start/finish line is two spans, one ending the lap and
+# one starting it (it used to be dropped, and built as solid wall to the ground).
 spans = []
 for i in range(N):
-    if on_bridge[i] and not on_bridge[i - 1]:
+    if on_bridge[i] and (i == 0 or not on_bridge[i - 1]):
         spans.append([round(s_of[i], 1), None])
-    if spans and spans[-1][1] is None and on_bridge[i] and not on_bridge[(i + 1) % N]:
+    if on_bridge[i] and (i == N - 1 or not on_bridge[i + 1]):
         spans[-1][1] = round(s_of[i], 1)
-spans = [s for s in spans if s[1] is not None]
 
 CELL = 25.0
+LEVEL_NEAR = 8.0    # m: how much further than the nearest circuit sample one at the asked height may be...
+CROSS_GAP = 4.0     # m: ...when the nearest is this far above or below it (a deck crossing over)
 c_grid = defaultdict(list)
 for i in range(N):
     c_grid[(int(X[i] // CELL), int(Z[i] // CELL))].append(i)
 
 
-def track_sample(x, z):
-    """Nearest racing-line sample to (x, z): (index, distance)."""
+def track_sample(x, z, y=None):
+    """Nearest racing-line sample to (x, z): (index, distance). Given a height
+    y, the nearest at that level (within SAME_LEVEL of it) if there is one:
+    where the circuit crosses over itself (the Ring Road flyover over Third
+    Axial Road), the nearest of all can be the deck overhead while the
+    circuit at this height runs right here. Only there: the nearest is a deck
+    (CROSS_GAP or more above or below), and the circuit at this height is
+    nearly as close (LEVEL_NEAR). Beside a ramp the nearest is only a little
+    off this height, and the circuit at it is further along: not here."""
     best_i, best_d = -1, 1e18
+    level_i, level_d = -1, 1e18
     cx, cz = int(x // CELL), int(z // CELL)
     for gx in (cx - 1, cx, cx + 1):
         for gz in (cz - 1, cz, cz + 1):
@@ -264,16 +276,21 @@ def track_sample(x, z):
                 d = (X[i] - x) ** 2 + (Z[i] - z) ** 2
                 if d < best_d:
                     best_i, best_d = i, d
-    return best_i, math.sqrt(best_d)
+                if y is not None and d < level_d and abs(Y[i] - y) < SAME_LEVEL:
+                    level_i, level_d = i, d
+    best_d, level_d = math.sqrt(best_d), math.sqrt(level_d)
+    if level_i >= 0 and abs(Y[best_i] - y) >= CROSS_GAP and level_d < best_d + LEVEL_NEAR:
+        return level_i, level_d
+    return best_i, best_d
 
 
-def circuit_y(x, z, i=None):
+def circuit_y(x, z, i=None, y=None):
     """Height of the circuit's centre line beside (x, z), between the two
     samples either side of it rather than at the nearest one: on a ramp the
     nearest can be a few centimetres off, which is enough to put another road
-    through the circuit's surface."""
+    through the circuit's surface. Given y, the circuit at that level."""
     if i is None:
-        i, _ = track_sample(x, z)
+        i, _ = track_sample(x, z, y)
     best_y, best_d = Y[i], 1e18
     for j in ((i - 1) % N, (i + 1) % N):
         ax, az, bx, bz = X[i], Z[i], X[j], Z[j]
@@ -288,8 +305,26 @@ def circuit_y(x, z, i=None):
 
 def on_circuit(x, y, z, extra=REACH + 0.3):
     """Inside the circuit's road and barriers, at a height where it would meet it."""
-    i, d = track_sample(x, z)
+    i, d = track_sample(x, z, y)
     return i >= 0 and d < width[i] * 0.5 + extra and abs(y - Y[i]) < SAME_LEVEL
+
+
+c_arr = {k: np.array(v) for k, v in c_grid.items()}
+
+
+def circuit_at(x, y, z, extra=REACH + 0.3):
+    """Any of the circuit within SAME_LEVEL of height y covers (x, z): stricter
+    than on_circuit, which asks about the circuit a road here would meet. A
+    barricade's row keeps off this; beside a ramp the circuit can run a metre
+    or two above or below the row, and pieces there would float over its road."""
+    cx, cz = int(x // CELL), int(z // CELL)
+    for gx in (cx - 1, cx, cx + 1):
+        for gz in (cz - 1, cz, cz + 1):
+            j = c_arr.get((gx, gz))
+            if j is not None and np.any((np.abs(y - Y[j]) < SAME_LEVEL)
+                                        & (np.hypot(X[j] - x, Z[j] - z) < width[j] * 0.5 + extra)):
+                return True
+    return False
 
 
 # ===================================================================== the other painted roads
@@ -331,7 +366,7 @@ for idx, e in enumerate(net.edges):
         continue
     # meet the circuit level: blend the height to the circuit's where they join
     for k in range(len(P)):
-        i, d = track_sample(P[k, 0], P[k, 1])
+        i, d = track_sample(P[k, 0], P[k, 1], Hh[k])
         if i < 0 or abs(Hh[k] - Y[i]) > SAME_LEVEL:
             continue
         w = float(np.clip(1.0 - (d - width[i] * 0.5) / 25.0, 0.0, 1.0))
@@ -359,6 +394,9 @@ def tangents(P):
 
 barricades = []
 MOUTH_ZONE = 90.0
+MIN_ROW = 2.0       # m: a barricade cut back shorter than this would not close the road
+cut_rows = 0        # barricades cut back off the circuit
+dropped_rows = 0    # ... and ones left out, too short to close anything
 for bi, br in enumerate(branches):
     P, Hh = br["P"], br["H"]
     inside = np.array([on_circuit(P[k, 0], Hh[k], P[k, 1]) for k in range(len(P))])
@@ -387,9 +425,47 @@ for bi, br in enumerate(branches):
         reach_ = half[m_] + WALL_GAP + 0.3
         for f_ in (-1.0, -0.5, 0.0, 0.5, 1.0):
             q_ = P[m_] + across_ * reach_ * f_
-            if on_circuit(q_[0], Hh[m_], q_[1], extra=REACH + 1.0):
+            if circuit_at(q_[0], Hh[m_], q_[1], extra=REACH + 1.0):
                 return False
         return True
+
+    def clear_span(m_, P=P, T=T, Hh=Hh, half=br["half"]):
+        """The longest stretch of a row across this road at point m_ that keeps
+        off the circuit: (from, to), metres across from the road's centre line."""
+        across_ = np.array([-T[m_, 1], T[m_, 0]])
+        reach_ = half[m_] + WALL_GAP + 0.3
+        best_, start_ = (0.0, 0.0), None
+        for o_ in np.linspace(-reach_, reach_, int(math.ceil(2 * reach_ / 0.25)) + 1):
+            q_ = P[m_] + across_ * o_
+            if circuit_at(q_[0], Hh[m_], q_[1], extra=REACH + 1.0):
+                start_ = None
+                continue
+            if start_ is None:
+                start_ = o_
+            if o_ - start_ > best_[1] - best_[0]:
+                best_ = (start_, o_)
+        return best_
+
+    def place_row(m, kk, step, k0, k1, limit, P=P, T=T, half=br["half"]):
+        """Walks from m along the road (by step, staying in this stretch of it,
+        k0..k1) to the first point where a row right across it keeps off the
+        circuit: the barricade's point, its centre and its width. A road that
+        never gets clear (one running alongside the circuit, overlapping its
+        edge) gets a shorter row where the most of one does, cut back off the
+        circuit, or none if what is left would not close it."""
+        m0 = m
+        while k0 <= m + step <= k1 and not row_clear(m) and abs(m - kk) < limit:
+            m += step
+        if row_clear(m):
+            return m, P[m], 2 * (half[m] + WALL_GAP)
+        rows_ = [(c, clear_span(c)) for c in range(m0, m + step, step)]
+        c, (lo_, hi_) = max(rows_, key=lambda r_: r_[1][1] - r_[1][0])
+        w_ = hi_ - lo_ - 0.6                       # 0.3 m short of the clear zone at either end
+        if w_ < MIN_ROW:
+            return None
+        across_ = np.array([-T[c, 1], T[c, 0]])
+        return c, P[c] + across_ * (lo_ + hi_) * 0.5, w_
+
     for (k0, k1) in runs:
         for at_start, kk, step in ((True, k0, 1), (False, k1, -1)):
             if (at_start and k0 > 0) or (not at_start and k1 < len(P) - 1):
@@ -397,22 +473,28 @@ for bi, br in enumerate(branches):
                 # where the whole row is clear of the circuit (a slip road that
                 # peels off at a shallow angle needs it well back, or the end of
                 # the row pokes into the circuit's lane).
-                m = kk
-                while 0 <= m + step < len(P) and not row_clear(m) and abs(m - kk) < 120:
-                    m += step
+                row = place_row(kk, kk, step, k0, k1, 120)
+                if row is None:
+                    dropped_rows += 1
+                    continue
+                m, at, w = row
+                cut_rows += w < 2 * (br["half"][m] + WALL_GAP) - 0.01
                 lo_, hi_ = min(cum[kk], cum[m]), max(cum[kk], cum[m])   # from where it leaves to its barricade
                 near_mouth |= (cum > lo_ - MOUTH_ZONE) & (cum < hi_ + 30.0) if step > 0 else (cum > lo_ - 30.0) & (cum < hi_ + MOUTH_ZONE)
                 t = T[m] * (1 if step > 0 else -1)
-                barricades.append(dict(t=1, x=P[m, 0], y=Hh[m], z=P[m, 1], dx=t[0], dz=t[1],
-                                       w=2 * (br["half"][m] + WALL_GAP), road=bi))
+                barricades.append(dict(t=1, x=at[0], y=Hh[m], z=at[1], dx=t[0], dz=t[1], w=w, road=bi))
             elif (at_start and br["end_a"]) or (not at_start and br["end_b"]):
-                # the paint stops: close the road for good, a little short of the cut
+                # the paint stops: close the road for good, a little short of the
+                # cut, back along the road off the circuit's lane
                 m = min(max(kk + 2 * step, 0), len(P) - 1) if (k1 - k0) > 4 else kk
-                while k0 <= m + step <= k1 and not row_clear(m) and abs(m - kk) < 40:
-                    m += step                  # back along the road, off the circuit's lane
+                row = place_row(m, kk, step, k0, k1, 40)
+                if row is None:
+                    dropped_rows += 1
+                    continue
+                m, at, w = row
+                cut_rows += w < 2 * (br["half"][m] + WALL_GAP) - 0.01
                 t = T[m] * (-1 if at_start else 1)
-                barricades.append(dict(t=0, x=P[m, 0], y=Hh[m], z=P[m, 1], dx=t[0], dz=t[1],
-                                       w=2 * (br["half"][m] + WALL_GAP), road=bi))
+                barricades.append(dict(t=0, x=at[0], y=Hh[m], z=at[1], dx=t[0], dz=t[1], w=w, road=bi))
     br["near_mouth"] = near_mouth
     # two roads leaving at the same spot share one barricade
     seen_b = []
@@ -463,11 +545,20 @@ def over_circuit(p, out, reach, y):
     3 m up, 1 m thick, still clears the car's 1.45 m). The other roads are
     drawn a little under the circuit (track.gd), so level with it is fine."""
     q = p + out * reach
-    i, d = track_sample(q[0], q[1])
+    i, d = track_sample(q[0], q[1], y)
     if i < 0 or d > width[i] * 0.5 + REACH + 0.2:
         return False
     dy = y - circuit_y(q[0], q[1], i)
     return 0.005 < dy < 3.0
+
+
+def circuit_under(p, across, half_, y):
+    """The circuit's height under a cross-section of another road (centre p,
+    `half_` either side along `across`): its lowest across that width. A road
+    crossing a ramp at an angle meets the circuit higher at one edge than at
+    its centre; level with the centre, that edge came up through the circuit's
+    surface (or within a millimetre of it, and its lane lines showed through)."""
+    return min(circuit_y(q[0], q[1], y=y) for q in (p, p + across * half_, p - across * half_))
 
 
 def covered_by_circuit(k, P, Hh, R2, half):
@@ -520,7 +611,7 @@ for bi, br in enumerate(branches):
             if inside[k]:
                 # in the circuit's footprint: level with it, which track.gd
                 # draws just under its surface; never under the ground
-                Hh[k] = max(min(Hh[k], circuit_y(P[k, 0], P[k, 1])), 0.0)
+                Hh[k] = max(min(Hh[k], circuit_under(P[k], R2[k], half[k], Hh[k])), 0.0)
         for k in range(a, b + 1):
             sides = []
             for side in (-1.0, 1.0):
@@ -555,7 +646,12 @@ for bi, br in enumerate(branches):
                 continue
             ext = max(half[k], 1.0) + REACH
             cx, cz = P[k, 0] + T[k, 0] * sign * ext, P[k, 1] + T[k, 1] * sign * ext
-            ch = max(min(Hh[k], circuit_y(cx, cz)), 0.0) if inside[k] else Hh[k]
+            # Level with the circuit where the end runs on over it: inside its
+            # footprint, or where two roads meet at a node on its edge and the
+            # run-on lands on it (left at the node's own height, a few
+            # centimetres above the circuit's smoothed surface, it came through).
+            over = inside[k] or on_circuit(cx, Hh[k], cz, extra=REACH)
+            ch = max(min(Hh[k], circuit_under(np.array([cx, cz]), R2[k], half[k], Hh[k])), 0.0) if over else Hh[k]
             end_sides = pts[3:5] if at_front else pts[-2:]
             cap = [round(cx, 2), round(ch, 3), round(cz, 2)] + end_sides
             cap_flags = (np.array([cx, cz]), R2[k].copy(), ch, list(end_sides))
@@ -574,7 +670,8 @@ for bi, br in enumerate(branches):
 print(f"other painted roads: {len(roads_out)} pieces ({trimmed_edges} edges trimmed off the circuit, "
       f"{filled * BRANCH_STEP:.0f} m carried on under it to meet it, {capped} ends run on under it), "
       f"{sum(len(r['walls']) for r in roads_out) * BRANCH_STEP / 1000:.1f} km; "
-      f"{sum(1 for b in barricades if b['t'] == 0)} fixed barricades where the paint stops")
+      f"{sum(1 for b in barricades if b['t'] == 0)} fixed barricades where the paint stops "
+      f"({cut_rows} cut back off the circuit, {dropped_rows} left out as too short to close a road)")
 
 # Layers: where two of the other roads lie over each other at the same height
 # (two carriageways a little wider than the gap between them, a slip road
@@ -772,7 +869,60 @@ for start in range(N):
                        1 if open_side else 0])                             # in a barricaded gap: breakable
 print(f"arrow boards: {len(arrows)} ({sum(a[5] for a in arrows)} standing in barricaded openings)")
 
+# The circuit's raised stretches off its OSM bridges (ramps, embankments) are
+# built solid down to the ground (Track.Build.cs). Where another road passes
+# under one's edge (its centre line, or a piece of it run on under the circuit),
+# that wall would stand across the road below: make the
+# stretch a deck (a bridge span) instead, with its pillars kept off the road.
+DECK_PAD = 6.0      # m of deck either side of the last point over a road
+over_road = np.zeros(N, bool)
+for i in range(N):
+    if on_bridge[i] or Y[i] < 0.4:
+        continue
+    for side in (-1.0, 1.0):
+        reach = width[i] * 0.5 + REACH
+        wx, wz = X[i] + right[i, 0] * side * reach, Z[i] + right[i, 1] * side * reach
+        low = Y[i] - 1.0
+        if np.any(all_y[roads_at(wx, wz, 0.0)] < low) or on_road_surface(wx, wz, (low - 1.0) * 0.5, (low + 1.0) * 0.5):
+            over_road[i] = True
+decks = []
+for i in np.where(over_road)[0]:
+    a, b = s_of[i] - DECK_PAD, s_of[i] + DECK_PAD
+    if decks and a <= decks[-1][1]:
+        decks[-1][1] = b
+    else:
+        decks.append([a, b])
+spans = sorted([list(sp) for sp in spans] + [[round(a, 1), round(b, 1)] for a, b in decks])
+merged_spans = []
+for a, b in spans:
+    if merged_spans and a <= merged_spans[-1][1]:
+        merged_spans[-1][1] = max(merged_spans[-1][1], b)
+    else:
+        merged_spans.append([a, b])
+spans = merged_spans
+print(f"decks over roads: {len(decks)} raised stretches off OSM's bridges made decks, "
+      f"{over_road.sum() * STEP:.0f} m of circuit over a road")
+
+
 # ===================================================================== scenery
+PILLAR_SIZE = 1.3           # m square, the pillars under the other roads and the rail (Track.Build.cs)
+
+
+def pillar_clear(x, z, top, size):
+    """A pillar standing here, from the ground up to `top`, keeps off every
+    road surface lower than its top, out to that road's barriers: it never
+    stands in a lane, on a barrier or through a deck. The centre lines find
+    the circuit and the roads at full width; the surfaces as drawn find the
+    other roads' ends, which run on past their centre lines."""
+    if np.any(all_y[roads_at(x, z, REACH + size * 0.5)] < top):
+        return False
+    r_ = REACH + size * 0.5
+    for dx_, dz_ in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (0.7, 0.7), (0.7, -0.7), (-0.7, 0.7), (-0.7, -0.7)):
+        if on_road_surface(x + dx_ * r_, z + dz_ * r_, (top - 1.0) * 0.5, (top + 1.0) * 0.5):
+            return False                 # a surface between the ground and the pillar's top
+    return True
+
+
 # rail (the Blue Line runs along Marina): kept clear of every road
 rail_out, pillars_out = [], []
 for wid, e in ways.items():
@@ -812,9 +962,9 @@ for wid, e in ways.items():
                 continue
             since += math.dist((a[0], a[2]), (b[0], b[2]))
             if since > 30.0 and a[1] > 3.0:
+                if on_any_road(a[0], a[2], 1.2) or not pillar_clear(a[0], a[2], a[1] - 1.0, PILLAR_SIZE):
+                    continue                 # on a road: try the next point along
                 since = 0.0
-                if on_any_road(a[0], a[2], 1.2):
-                    continue
                 pillars_out.append([round(a[0], 2), round(a[2], 2), round(a[1] - 1.0, 2)])
 
 # pillars under the raised parts of the painted roads, never standing on a road
@@ -825,12 +975,38 @@ for r in roads_out:
         x, y, z = p[j], p[j + 1], p[j + 2]
         since += math.dist((x, z), (p[j + 5], p[j + 7]))
         if y > 3.0 and since > 30.0:
+            if not pillar_clear(x, z, y - 1.0, PILLAR_SIZE):
+                continue                     # on a road below: try the next point along
             since = 0.0
-            under = roads_at(x, z, 1.4)
-            if len(under) and np.any(all_y[under] < y - 1.5):
-                continue
             pillars_out.append([round(x, 2), round(z, 2), round(y - 1.0, 2)])
-print(f"rail: {len(rail_out)} pieces; pillars: {len(pillars_out)}")
+
+# Pillars under the circuit's own bridges: every PILLAR_EVERY m, one under a
+# narrow deck or a pair under a wide one, never standing on a road below
+# (where the Ring Road flyover crosses Third Axial Road, the next one along
+# that is clear instead). These carry a size and a heading: [x, z, top, size, yaw].
+PILLAR_EVERY = 24.0
+DECK_THICK = 1.3            # the circuit's bridge decks (track.gd / Track.Build.cs)
+
+
+def on_bridge_at(s):
+    return any(a - 4.0 <= s <= b + 4.0 for a, b in spans)
+
+
+next_pillar, moved_pillars = 0.0, 0
+for i in range(N):
+    if s_of[i] < next_pillar or Y[i] <= 2.0 or not on_bridge_at(s_of[i]):
+        continue
+    size = 1.4 if width[i] > 9.0 else 1.6
+    offsets = (-0.3 * width[i], 0.3 * width[i]) if width[i] > 9.0 else (0.0,)
+    feet = [(X[i] + right[i, 0] * o, Z[i] + right[i, 1] * o) for o in offsets]
+    if not all(pillar_clear(x, z, Y[i] - DECK_THICK, size) for x, z in feet):
+        moved_pillars += 1           # standing on a road below: try the next sample along
+        continue
+    next_pillar = s_of[i] + PILLAR_EVERY
+    for x, z in feet:
+        pillars_out.append([round(x, 2), round(z, 2), round(Y[i] - DECK_THICK, 2), size, round(float(heading[i]), 3)])
+print(f"rail: {len(rail_out)} pieces; pillars: {len(pillars_out)} "
+      f"(circuit bridges: {moved_pillars} samples passed over to keep a pillar off a road below)")
 
 # buildings
 PALETTE_LOW = 10    # colour indices 0..9 are everyday buildings, 10..13 towers

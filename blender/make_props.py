@@ -1,10 +1,9 @@
 """Generates the roadside props: a coconut palm, a shade tree and a street lamp.
 
-    blender --background --factory-startup --python blender/make_props.py -- --out assets/props --preview blender/previews
+    blender --background --factory-startup --python blender/make_props.py -- --out Assets/Models/Props --preview blender/previews
 
-Low-poly and flat-shaded like the car; Godot turns the materials toon.
-Each prop stands on its origin. The lamp's arm reaches along +X, which the
-track builder points at the road.
+Low-poly like the car. Each prop stands on its origin. The lamp's arm reaches
+along +X (the lamp is no longer placed on the circuit).
 """
 import math
 import os
@@ -15,7 +14,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-OUT = os.path.abspath(argv[argv.index("--out") + 1] if "--out" in argv else "assets/props")
+OUT = os.path.abspath(argv[argv.index("--out") + 1] if "--out" in argv else "Assets/Models/Props")
 PREVIEW = os.path.abspath(argv[argv.index("--preview") + 1]) if "--preview" in argv else None
 
 

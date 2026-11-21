@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="Menu.uss" />
+    <ui:VisualElement name="overlay" class="overlay hidden">
+        <ui:VisualElement name="pausePanel" class="menu-panel hidden">
+            <ui:Label class="menu-title" text="PAUSED" />
+            <ui:Label name="pauseSub" class="menu-sub" />
+            <ui:Button name="resume" class="menu-button" text="RESUME" />
+            <ui:Button name="restart" class="menu-button" text="RESTART" />
+            <ui:Button name="quit" class="menu-button" text="QUIT TO MENU" />
+        </ui:VisualElement>
+        <ui:VisualElement name="resultsPanel" class="menu-panel hidden">
+            <ui:Label name="resultsTitle" class="menu-title" text="RESULTS" />
+            <ui:Label name="resultsSub" class="menu-sub" />
+            <ui:VisualElement name="resultsTable" class="results-table" />
+            <ui:VisualElement class="row buttons-row">
+                <ui:Button name="again" class="menu-button primary" text="RACE AGAIN" />
+                <ui:Button name="toMenu" class="menu-button" text="MENU" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

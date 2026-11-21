@@ -1,0 +1,45 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:nuke="NukeCity.UI">
+    <ui:Style src="Menu.uss" />
+    <ui:VisualElement name="menu" class="menu">
+        <ui:VisualElement class="stripe" />
+        <ui:VisualElement class="brand">
+            <ui:Label class="brand-top" text="WELCOME TO" />
+            <ui:Label class="brand-title" text="NUKE CITY" />
+            <ui:Label class="brand-sub" text="LAGOS" />
+        </ui:VisualElement>
+        <ui:VisualElement name="mainPage" class="page">
+            <ui:Button name="race" class="menu-button primary" text="RACE" />
+            <ui:Button name="timeTrial" class="menu-button" text="TIME TRIAL" />
+            <ui:Button name="freeDrive" class="menu-button" text="FREE DRIVE" />
+            <ui:Button name="options" class="menu-button" text="OPTIONS" />
+            <ui:Button name="quit" class="menu-button" text="QUIT" />
+        </ui:VisualElement>
+        <ui:VisualElement name="circuitPage" class="page hidden">
+            <ui:Label name="modeTitle" class="page-title" text="RACE" />
+            <ui:VisualElement class="row circuit-row">
+                <ui:VisualElement name="circuitList" class="circuit-list" />
+                <ui:VisualElement class="panel circuit-detail">
+                    <nuke:CircuitPreview name="preview" class="preview" />
+                    <ui:Label name="circuitName" class="detail-name" />
+                    <ui:Label name="circuitInfo" class="detail-info" />
+                    <ui:Label name="circuitBlurb" class="detail-blurb" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="row buttons-row">
+                <ui:Button name="start" class="menu-button primary" text="START" />
+                <ui:Button name="back" class="menu-button" text="BACK" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="optionsPage" class="page hidden">
+            <ui:Label class="page-title" text="OPTIONS" />
+            <ui:Slider name="volume" label="Volume" low-value="0" high-value="1" class="option" />
+            <ui:DropdownField name="quality" label="Graphics" class="option" />
+            <ui:Toggle name="fullscreen" label="Fullscreen" class="option" />
+            <ui:Label class="controls-title" text="CONTROLS" />
+            <ui:Label name="controlsText" class="controls-text" />
+            <ui:Button name="optionsBack" class="menu-button" text="BACK" />
+        </ui:VisualElement>
+        <ui:Label name="loading" class="loading hidden" text="LOADING" />
+        <ui:Label class="menu-credit" text="Map data © OpenStreetMap contributors  ·  openstreetmap.org/copyright" />
+    </ui:VisualElement>
+</ui:UXML>

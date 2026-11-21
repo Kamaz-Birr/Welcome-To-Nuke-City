@@ -1,0 +1,73 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:nuke="NukeCity.UI">
+    <ui:Style src="Hud.uss" />
+    <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+        <ui:VisualElement name="race" class="race hidden" picking-mode="Ignore">
+            <ui:VisualElement name="lapPanel" class="panel lap-panel" picking-mode="Ignore">
+                <ui:VisualElement class="row" picking-mode="Ignore">
+                    <ui:Label name="lapLabel" class="lap-label" text="TO THE LINE" picking-mode="Ignore" />
+                    <ui:Label name="sectorLabel" class="sector-label" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="lapTime" class="lap-time" text="--:--.---" picking-mode="Ignore" />
+                <ui:VisualElement class="row" picking-mode="Ignore">
+                    <ui:Label name="lastLap" class="small half" picking-mode="Ignore" />
+                    <ui:Label name="bestLap" class="small half" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="row" picking-mode="Ignore">
+                    <ui:Label name="idealLap" class="small half" picking-mode="Ignore" />
+                    <ui:Label name="sectorBest" class="small half" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="where" class="where" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="split" class="panel split hidden" picking-mode="Ignore">
+                <ui:Label name="splitTitle" class="split-title" picking-mode="Ignore" />
+                <ui:VisualElement class="row" picking-mode="Ignore">
+                    <ui:Label name="splitTime" class="split-time" picking-mode="Ignore" />
+                    <ui:Label name="splitNote" class="split-note" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="racePos" class="panel race-pos hidden" picking-mode="Ignore">
+            <ui:Label class="pos-label" text="POS" picking-mode="Ignore" />
+            <ui:VisualElement class="row" picking-mode="Ignore">
+                <ui:Label name="posNumber" class="pos-number" text="1" picking-mode="Ignore" />
+                <ui:Label name="posOf" class="pos-of" text="/1" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="standings" class="panel standings hidden" picking-mode="Ignore" />
+        <ui:VisualElement name="startLights" class="start-lights hidden" picking-mode="Ignore">
+            <ui:VisualElement name="lightsRow" class="row lights-row" picking-mode="Ignore">
+                <ui:VisualElement class="light" picking-mode="Ignore" />
+                <ui:VisualElement class="light" picking-mode="Ignore" />
+                <ui:VisualElement class="light" picking-mode="Ignore" />
+                <ui:VisualElement class="light" picking-mode="Ignore" />
+                <ui:VisualElement class="light" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="startText" class="start-text" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="flashRow" class="flash-row" picking-mode="Ignore">
+            <ui:Label name="flash" class="panel flash hidden" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="creditRow" class="credit-row hidden" picking-mode="Ignore">
+            <ui:VisualElement name="credit" class="panel credit" picking-mode="Ignore">
+                <ui:Label class="credit-text" text="Map data © OpenStreetMap contributors" picking-mode="Ignore" />
+                <ui:Label class="credit-link" text="openstreetmap.org/copyright" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="minimap" class="panel minimap hidden" picking-mode="Ignore" />
+        <ui:VisualElement name="telemetry" class="panel telemetry hidden" picking-mode="Ignore">
+            <ui:Label name="telemetryText" class="telemetry-text" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="toastRow" class="toast-row" picking-mode="Ignore">
+            <ui:Label name="toast" class="panel toast hidden" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="hintBar" class="panel hint-bar" picking-mode="Ignore" />
+        <nuke:TachDial name="tach" class="tach" picking-mode="Ignore">
+            <ui:Label name="speed" class="speed" text="0" picking-mode="Ignore" />
+            <ui:Label name="speedUnit" class="speed-unit" text="km/h" picking-mode="Ignore" />
+            <ui:VisualElement name="gearBadge" class="gear-badge" picking-mode="Ignore">
+                <ui:Label name="gear" class="gear" text="1" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="assist" class="assist" picking-mode="Ignore" />
+        </nuke:TachDial>
+    </ui:VisualElement>
+</ui:UXML>

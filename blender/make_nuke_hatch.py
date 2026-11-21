@@ -3,7 +3,7 @@
 Run headless from the project root:
 
     blender --background --factory-startup --python blender/make_nuke_hatch.py -- \
-        --glb assets/cars/nuke_hatch/nuke_hatch.glb \
+        --glb Assets/Models/NukeHatch/nuke_hatch.glb \
         --blend blender/nuke_hatch.blend \
         --preview blender/previews/nuke_hatch
 
@@ -13,11 +13,15 @@ time the script runs.
 
 Conventions the game relies on:
   * metres, Z up, the car faces +Y. Blender's glTF exporter turns that into
-    Godot's Y up / -Z forward.
+    glTF's Y up with the nose on -Z. Unity's glTFast importer mirrors X, so
+    the imported model faces -Z, and the car prefab turns it round
+    (Assets/Editor/CarBuilder.cs).
   * the origin is on the ground, centred between the axles.
   * wheels are separate objects named Wheel_FL, Wheel_FR, Wheel_RL, Wheel_RR,
     placed at their resting positions. The game reads their positions and
-    radius to build the suspension, so move wheels here, not in Godot.
+    radius to build the suspension, so move wheels here, not in Unity.
+  * materials are named (Paint, Glass, Chrome, Rim, Tire, Trim, Headlight,
+    Taillight); CarBuilder makes the car's URP materials from them by name.
 """
 
 import math

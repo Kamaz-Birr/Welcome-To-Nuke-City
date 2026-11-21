@@ -1,0 +1,488 @@
+/* The driving HUD. Sizes are in 720p units: the panel scales with the
+   window's height, so the layout is the same at 720p and at 4K. */
+
+.hud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.panel {
+    background-color: rgba(15, 13, 23, 0.82);
+}
+
+.hidden {
+    display: none;
+}
+
+.row {
+    flex-direction: row;
+}
+
+/* Lap panel, top left, and the split card under it */
+
+.race {
+    position: absolute;
+    left: 20px;
+    top: 20px;
+    width: 360px;
+}
+
+.lap-panel {
+    height: 148px;
+    padding: 8px 18px 0 18px;
+    border-left-width: 4px;
+    border-left-color: rgb(255, 194, 0);
+}
+
+.lap-label {
+    font-size: 16px;
+    color: rgb(255, 194, 0);
+    flex-grow: 1;
+    padding: 0;
+    margin: 0;
+}
+
+.sector-label {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.8);
+    -unity-text-align: upper-right;
+    padding: 0;
+    margin: 0;
+}
+
+.lap-time {
+    font-size: 38px;
+    color: rgb(255, 255, 255);
+    padding: 0;
+    margin: 0 0 2px 0;
+}
+
+.small {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.8);
+    padding: 0;
+    margin: 0 0 4px 0;
+}
+
+.half {
+    width: 50%;
+}
+
+.where {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.6);
+    overflow: hidden;
+    padding: 0;
+    margin: 0;
+}
+
+.split {
+    margin-top: 8px;
+    height: 62px;
+    padding: 6px 18px 0 18px;
+    border-left-width: 4px;
+    border-left-color: rgba(255, 255, 255, 0.55);
+}
+
+.split-faster {
+    border-left-color: rgb(61, 220, 101);
+}
+
+.split-slower {
+    border-left-color: rgb(255, 90, 79);
+}
+
+.split-title {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.7);
+    overflow: hidden;
+    padding: 0;
+    margin: 0 0 2px 0;
+}
+
+.split-time {
+    font-size: 24px;
+    color: rgb(255, 255, 255);
+    padding: 0;
+    margin: 0 16px 0 0;
+}
+
+.split-note {
+    font-size: 20px;
+    -unity-text-align: lower-left;
+    color: rgba(255, 255, 255, 0.55);
+    padding: 0 0 2px 0;
+    margin: 0;
+}
+
+.split-faster .split-note {
+    color: rgb(61, 220, 101);
+}
+
+.split-slower .split-note {
+    color: rgb(255, 90, 79);
+}
+
+/* Lap flash, upper centre, and the map credit, lower centre */
+
+.flash-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 86px;
+    align-items: center;
+}
+
+.flash {
+    font-size: 30px;
+    color: rgb(255, 194, 0);
+    padding: 6px 18px;
+}
+
+.credit-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 76px;
+    align-items: center;
+}
+
+.credit {
+    padding: 10px 24px;
+    align-items: center;
+    border-left-width: 4px;
+    border-left-color: rgb(255, 194, 0);
+}
+
+.credit-text {
+    font-size: 22px;
+    color: rgb(255, 255, 255);
+    padding: 0;
+    margin: 0;
+}
+
+.credit-link {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.75);
+    padding: 0;
+    margin: 4px 0 0 0;
+}
+
+/* Course map, top right */
+
+.minimap {
+    position: absolute;
+    right: 20px;
+    top: 20px;
+    width: 300px;
+    height: 230px;
+    overflow: hidden;
+    background-color: rgba(15, 13, 23, 0.86);
+}
+
+.map-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.map-accent {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background-color: rgb(255, 194, 0);
+}
+
+/* Telemetry, top left (F1 / Back) */
+
+.telemetry {
+    position: absolute;
+    left: 20px;
+    top: 20px;
+    width: 560px;
+    padding: 8px 12px;
+}
+
+.telemetry-text {
+    font-size: 15px;
+    padding: 0;
+    margin: 0;
+    white-space: pre;
+}
+
+/* Toast, top centre (controller connected / disconnected) */
+
+.toast-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 24px;
+    align-items: center;
+}
+
+.toast {
+    font-size: 18px;
+    padding: 9px 16px;
+    border-left-width: 4px;
+    border-left-color: rgb(255, 194, 0);
+    color: rgb(255, 255, 255);
+}
+
+/* Controls hint, along the bottom */
+
+.hint-bar {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    height: 32px;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 10px;
+}
+
+.hint-item {
+    flex-direction: row;
+    align-items: center;
+    margin-right: 18px;
+}
+
+.hint-text {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.85);
+    margin-left: 6px;
+    padding: 0;
+}
+
+.key-cap {
+    font-size: 13px;
+    height: 21px;
+    padding: 0 6px;
+    margin: 0;
+    -unity-text-align: middle-center;
+    background-color: rgba(255, 255, 255, 0.14);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.45);
+    color: rgb(255, 255, 255);
+}
+
+.face-button {
+    width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    font-size: 14px;
+    padding: 0;
+    margin: 0;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: rgb(13, 13, 13);
+}
+
+.face-a { background-color: rgb(93, 187, 58); }
+.face-b { background-color: rgb(226, 55, 43); }
+.face-x { background-color: rgb(44, 127, 214); }
+.face-y { background-color: rgb(245, 184, 0); }
+
+/* Tachometer, speed and gear, bottom right. The dial's centre is 180 px in
+   from the right edge and 165 px up from the bottom, as in the Godot HUD. */
+
+.tach {
+    position: absolute;
+    right: 40px;
+    bottom: 25px;
+    width: 280px;
+    height: 280px;
+}
+
+.speed {
+    position: absolute;
+    left: 60px;
+    top: 160px;
+    width: 160px;
+    height: 54px;
+    font-size: 48px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgba(0, 0, 0, 0.85);
+    color: rgb(255, 255, 255);
+    padding: 0;
+    margin: 0;
+}
+
+.speed-unit {
+    position: absolute;
+    left: 60px;
+    top: 212px;
+    width: 160px;
+    font-size: 15px;
+    -unity-text-align: middle-center;
+    color: rgba(255, 255, 255, 0.65);
+    padding: 0;
+    margin: 0;
+}
+
+.gear-badge {
+    position: absolute;
+    left: -64px;
+    top: 110px;
+    width: 68px;
+    height: 68px;
+    border-radius: 34px;
+    background-color: rgba(15, 13, 23, 0.82);
+    align-items: center;
+    justify-content: center;
+}
+
+.gear {
+    font-size: 44px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgba(0, 0, 0, 0.85);
+    color: rgb(255, 194, 0);
+    padding: 0;
+    margin: 0;
+}
+
+.assist {
+    position: absolute;
+    left: -64px;
+    top: 182px;
+    width: 68px;
+    font-size: 15px;
+    -unity-text-align: middle-center;
+    color: rgb(255, 194, 0);
+    padding: 0;
+    margin: 0;
+}
+
+/* Race: position beside the lap panel, the running order under it, start lights */
+
+.race-pos {
+    position: absolute;
+    left: 392px;
+    top: 20px;
+    width: 104px;
+    height: 148px;
+    padding-top: 8px;
+    align-items: center;
+    border-left-width: 4px;
+    border-left-color: rgb(255, 194, 0);
+}
+
+.pos-label {
+    font-size: 16px;
+    color: rgb(255, 194, 0);
+    padding: 0;
+    margin: 0;
+}
+
+.pos-number {
+    font-size: 66px;
+    -unity-font-style: bold;
+    color: rgb(255, 255, 255);
+    padding: 0;
+    margin: 0;
+}
+
+.pos-of {
+    font-size: 22px;
+    -unity-text-align: lower-left;
+    color: rgba(255, 255, 255, 0.7);
+    padding: 0 0 14px 2px;
+    margin: 0;
+}
+
+.standings {
+    position: absolute;
+    left: 392px;
+    top: 176px;
+    width: 250px;
+    padding: 6px 10px;
+}
+
+.standing-row {
+    flex-direction: row;
+    height: 22px;
+    align-items: center;
+}
+
+.standing-pos {
+    width: 22px;
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.7);
+    padding: 0;
+    margin: 0;
+}
+
+.standing-swatch {
+    width: 4px;
+    height: 14px;
+    margin-right: 7px;
+}
+
+.standing-name {
+    flex-grow: 1;
+    font-size: 14px;
+    overflow: hidden;
+    padding: 0;
+    margin: 0;
+}
+
+.standing-gap {
+    width: 70px;
+    font-size: 13px;
+    -unity-text-align: middle-right;
+    color: rgba(255, 255, 255, 0.7);
+    padding: 0;
+    margin: 0;
+}
+
+.standing-you .standing-name {
+    color: rgb(255, 194, 0);
+}
+
+/* top centre, between the position panel and the minimap, clear of the gantry */
+.start-lights {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 20px;
+    align-items: center;
+}
+
+.lights-row {
+    padding: 10px 12px;
+    background-color: rgba(15, 13, 23, 0.86);
+}
+
+.light {
+    width: 30px;
+    height: 30px;
+    border-top-left-radius: 15px;
+    border-top-right-radius: 15px;
+    border-bottom-left-radius: 15px;
+    border-bottom-right-radius: 15px;
+    margin: 0 5px;
+    background-color: rgb(52, 50, 58);
+}
+
+.light-on {
+    background-color: rgb(232, 28, 32);
+}
+
+.start-text {
+    font-size: 44px;
+    -unity-font-style: bold;
+    color: rgb(61, 220, 101);
+    margin-top: 10px;
+    padding: 0;
+}
