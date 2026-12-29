@@ -19,6 +19,7 @@ namespace NukeCity.Race
         public class Entrant
         {
             public string name;
+            public string carName = "";
             public Vehicle car;
             public RaceDriver driver;     // null for the player until the flag
             public bool isPlayer;
@@ -46,14 +47,19 @@ namespace NukeCity.Race
         };
 
         public const float GridBack = 6f;      // pole position: the car's centre this far behind the line
-        public const float RowGap = 8f;        // metres between grid rows
+        public const float RowGap = 9f;        // metres between grid rows (the longest car is 4.9 m)
         public const float CountdownSeconds = 3f;
         public const float LightsUp = 1.5f;    // the grid sits this long before the lights start
         public const float WaitAfterPlayer = 20f;   // after the player's flag, the rest get this long to finish
 
         public Track track;
         public Vehicle player;
+        [Tooltip("The pool the AI drivers' cars come from")]
+        public CarCatalog cars;
+        [Tooltip("Without a catalog, every AI driver races this car")]
         public GameObject carPrefab;
+        [Tooltip("Shuffle the AI's cars; off for a repeatable grid (tests)")]
+        public bool shuffleCars = true;
         public int laps = 2;
         public int opponents = 5;
 
@@ -75,11 +81,13 @@ namespace NukeCity.Race
         public void Setup(Func<Pose, Pose> resetTarget)
         {
             int n = Mathf.Clamp(opponents, 0, RaceSetup.MaxOpponents) + 1;
+            List<CarCatalog.Entry> aiCars = AiCars();
             var field = new List<Vehicle>();
             for (int k = 0; k < n; k++)
             {
                 bool isPlayer = k == n - 1;
-                Vehicle car = isPlayer ? player : Instantiate(carPrefab).GetComponent<Vehicle>();
+                CarCatalog.Entry entry = !isPlayer && aiCars.Count > 0 ? aiCars[k % aiCars.Count] : null;
+                Vehicle car = isPlayer ? player : Instantiate(entry != null ? entry.prefab : carPrefab).GetComponent<Vehicle>();
                 if (!isPlayer)
                 {
                     car.name = $"AI {k + 1} ({Names[k % Names.Length]})";
@@ -87,9 +95,11 @@ namespace NukeCity.Race
                     car.resetTarget = resetTarget;
                     Paint(car, Colours[k % Colours.Length]);
                 }
+                CarCatalog.Entry own = cars != null ? cars.Find(car.carId) : null;
                 var e = new Entrant
                 {
                     name = isPlayer ? "You" : Names[k % Names.Length],
+                    carName = own != null ? own.displayName : "",
                     car = car,
                     isPlayer = isPlayer,
                     colour = isPlayer ? new Color(1f, 0.76f, 0f) : Colours[k % Colours.Length],
@@ -117,15 +127,60 @@ namespace NukeCity.Race
                 d.car = e.car;
                 d.field = field;
                 float pace = n > 2 ? (float)k / (n - 2) : 0f;     // 0 = pole, 1 = just ahead of the player
-                d.cornerG = Mathf.Lerp(0.92f, 0.80f, pace);
-                d.braking = Mathf.Lerp(7.2f, 6.2f, pace);
+                // every car its own limits: the skill levels were set for the Nuke
+                // Hatch's tyres (1.1); a grippier car corners and brakes harder
+                float grip = e.car.PeakGrip / 1.1f;
+                d.cornerG = Mathf.Lerp(0.92f, 0.80f, pace) * grip;
+                d.braking = Mathf.Lerp(7.2f, 6.2f, pace) * grip;
                 d.accel = Mathf.Lerp(3.4f, 3.0f, pace);
+                d.topSpeed = e.car.TopSpeedEstimate * 0.97f;
+                d.wheelbase = e.car.Wheelbase;
                 d.lane = GridLateral(k) * 0.5f;
                 e.driver = d;
             }
             UpdateOrder();
             phase = Phase.Grid;
             _gridTimer = LightsUp;
+        }
+
+        /// <summary>
+        /// The AI's cars from the pool: every car but the player's first, in a
+        /// shuffled order, then the player's own, so a field of five shows every
+        /// other car in the pool.
+        /// </summary>
+        List<CarCatalog.Entry> AiCars()
+        {
+            var list = new List<CarCatalog.Entry>();
+            if (cars == null)
+                return list;
+            CarCatalog.Entry playerCar = null;
+            foreach (CarCatalog.Entry c in cars.cars)
+            {
+                if (c.prefab == null)
+                    continue;
+                if (player != null && c.id == player.carId)
+                    playerCar = c;
+                else
+                    list.Add(c);
+            }
+            if (shuffleCars)
+            {
+                for (int i = list.Count - 1; i > 0; i--)
+                {
+                    int j = UnityEngine.Random.Range(0, i + 1);
+                    (list[i], list[j]) = (list[j], list[i]);
+                }
+            }
+            if (playerCar != null)
+                list.Add(playerCar);
+            // the grid as qualifying would set it: the quickest cars at the front,
+            // so nobody launches into a slower car ahead
+            int field = Mathf.Min(list.Count, Mathf.Clamp(opponents, 0, RaceSetup.MaxOpponents));
+            List<CarCatalog.Entry> racing = list.GetRange(0, field);
+            racing.Sort((a, b) => (b.powerHp / (float)b.weightKg).CompareTo(a.powerHp / (float)a.weightKg));
+            list.RemoveRange(0, field);
+            list.InsertRange(0, racing);
+            return list;
         }
 
         /// <summary>Two by two, staggered, behind the line; single file where the road is narrow.</summary>

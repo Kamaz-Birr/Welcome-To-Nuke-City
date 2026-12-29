@@ -26,8 +26,26 @@
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement class="row buttons-row">
-                <ui:Button name="start" class="menu-button primary" text="START" />
+                <ui:Button name="start" class="menu-button primary" text="CHOOSE CAR" />
                 <ui:Button name="back" class="menu-button" text="BACK" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="carPage" class="page hidden">
+            <ui:Label name="carTitle" class="page-title" text="CHOOSE YOUR CAR" />
+            <ui:VisualElement class="row circuit-row">
+                <ui:VisualElement name="carList" class="circuit-list" />
+                <ui:VisualElement class="panel circuit-detail">
+                    <ui:VisualElement name="carPicture" class="car-picture" />
+                    <ui:Label name="carName" class="detail-name" />
+                    <ui:Label name="carInfo" class="detail-info" />
+                    <ui:VisualElement name="carStats" class="car-stats" />
+                    <ui:Label name="carBlurb" class="detail-blurb" />
+                    <ui:Label name="carSize" class="car-size" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="row buttons-row">
+                <ui:Button name="carStart" class="menu-button primary" text="START" />
+                <ui:Button name="carBack" class="menu-button" text="BACK" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="optionsPage" class="page hidden">

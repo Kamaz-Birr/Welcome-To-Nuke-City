@@ -1,0 +1,76 @@
+{
+  "id": "NukeHatch",
+  "model": "Nuke Hatch",
+  "real_car": "MINI John Cooper Works GP (F56, 2020)",
+  "target": {
+    "length": 3.874,
+    "width": 1.727,
+    "height": 1.412,
+    "wheelbase": 2.495
+  },
+  "delivered": {
+    "length": 3.2,
+    "width": 1.61,
+    "height": 1.347,
+    "wheelbase": 1.848
+  },
+  "scale": {
+    "width": 1.073,
+    "length": 1.211,
+    "height": 1.049,
+    "wheels": 1.049
+  },
+  "result": {
+    "length": 3.874,
+    "width": 1.727,
+    "height": 1.408,
+    "wheelbase": 2.237,
+    "track_front": 1.336,
+    "track_rear": 1.413,
+    "wheel_diameter_front": 0.57,
+    "wheel_diameter_rear": 0.591
+  },
+  "triangles": {
+    "Body": {
+      "delivered": 972262,
+      "game": 150000
+    },
+    "Caliper_FL": {
+      "delivered": 997,
+      "game": 997
+    },
+    "Caliper_FR": {
+      "delivered": 997,
+      "game": 997
+    },
+    "Caliper_RL": {
+      "delivered": 997,
+      "game": 997
+    },
+    "Caliper_RR": {
+      "delivered": 997,
+      "game": 997
+    },
+    "Wheel_FL": {
+      "delivered": 98199,
+      "game": 11999
+    },
+    "Wheel_FR": {
+      "delivered": 98199,
+      "game": 11999
+    },
+    "Wheel_RL": {
+      "delivered": 98199,
+      "game": 12000
+    },
+    "Wheel_RR": {
+      "delivered": 98199,
+      "game": 12000
+    },
+    "Wheel_Well_Liners": {
+      "delivered": 1152,
+      "game": 1152
+    }
+  },
+  "glb_mb": 11.8
+}

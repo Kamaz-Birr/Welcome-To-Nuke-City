@@ -168,6 +168,60 @@
     margin-right: 12px;
 }
 
+/* Car select: the same list and panel as the circuits, with a picture and stat bars */
+
+.car-picture {
+    height: 230px;
+    margin-bottom: 8px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.car-stats {
+    margin: 4px 0 10px 0;
+}
+
+.stat-row {
+    flex-direction: row;
+    align-items: center;
+    height: 22px;
+}
+
+.stat-label {
+    width: 130px;
+    font-size: 13px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    color: rgba(255, 255, 255, 0.6);
+    margin: 0;
+    padding: 0;
+}
+
+.stat-track {
+    flex-grow: 1;
+    height: 7px;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.stat-fill {
+    height: 100%;
+    background-color: rgb(255, 194, 0);
+}
+
+.stat-value {
+    width: 100px;
+    font-size: 14px;
+    -unity-text-align: middle-right;
+    margin: 0;
+    padding: 0;
+}
+
+.car-size {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.45);
+    margin: 8px 0 0 0;
+    padding: 0;
+}
+
 .option {
     width: 520px;
     margin: 0 0 12px 0;

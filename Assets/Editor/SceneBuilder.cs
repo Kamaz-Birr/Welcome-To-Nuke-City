@@ -38,6 +38,8 @@ namespace NukeCity.Editor
                 CarBuilder.Build();
             Directory.CreateDirectory("Assets/Scenes");
             Directory.CreateDirectory("Assets/Materials");
+            // put back whatever was open afterwards, so Play still starts the game
+            string previous = EditorSceneManager.GetActiveScene().path;
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             Light sun = Daylight();
@@ -58,8 +60,10 @@ namespace NukeCity.Editor
             sun.transform.rotation = Quaternion.LookRotation(new Vector3(-0.349f, -0.669f, 0.656f));
 
             EditorSceneManager.SaveScene(scene, TestbedScene);
-            AddToBuild(TestbedScene);
+            BakeSkyLighting(scene);
             Debug.Log("[SceneBuilder] Saved " + TestbedScene);
+            if (previous.Length > 0 && previous != TestbedScene && File.Exists(previous))
+                EditorSceneManager.OpenScene(previous, OpenSceneMode.Single);
         }
 
         public const string LagosScene = "Assets/Scenes/LagosIsland.unity";
@@ -119,6 +123,7 @@ namespace NukeCity.Editor
             circuit.rumble = rumble;
             circuit.timer = timer;
             circuit.catalog = BuildCircuitCatalog();
+            circuit.cars = AssetDatabase.LoadAssetAtPath<CarCatalog>(CarBuilder.CatalogPath);
             circuit.opponentPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CarBuilder.PrefabPath);
 
             // pause and results, over the HUD, driven by mouse, keys or pad (no EventSystem: see the note below BuildAll)
@@ -130,6 +135,7 @@ namespace NukeCity.Editor
             overlayGo.AddComponent<RaceMenus>().circuit = circuit;
 
             EditorSceneManager.SaveScene(scene, LagosScene);
+            BakeSkyLighting(scene);
             AddToBuild(LagosScene);
             Debug.Log("[SceneBuilder] Saved " + LagosScene);
         }
@@ -243,6 +249,7 @@ namespace NukeCity.Editor
             doc.visualTreeAsset = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(MenuPath);
             var menu = go.AddComponent<MainMenu>();
             menu.catalog = BuildCircuitCatalog();
+            menu.cars = AssetDatabase.LoadAssetAtPath<CarCatalog>(CarBuilder.CatalogPath);
             menu.raceScene = Path.GetFileNameWithoutExtension(LagosScene);
             EditorSceneManager.SaveScene(scene, MenuScene);
             AddToBuild(MenuScene, first: true);
@@ -254,6 +261,7 @@ namespace NukeCity.Editor
         public static void BuildAll()
         {
             BuildCircuitCatalog();
+            CarBuilder.Build();
             BuildLagosIsland();
             BuildMenu();
         }
@@ -307,6 +315,34 @@ namespace NukeCity.Editor
             volume.isGlobal = true;
             volume.sharedProfile = DayProfile();
             return sun;
+        }
+
+        const string SkyLightingPath = "Assets/Settings/SkyLightingOnly.lighting";
+
+        /// <summary>
+        /// Works out the sky's ambient light and reflections for a saved scene and
+        /// stores them with it (LightingData.asset in a folder beside the scene).
+        /// Nothing else is baked: no lightmaps, no probes, so it takes seconds.
+        /// Without it the cars reflect Unity's built-in default sky instead of
+        /// the scene's own.
+        /// </summary>
+        public static void BakeSkyLighting(Scene scene)
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<LightingSettings>(SkyLightingPath);
+            if (settings == null)
+            {
+                settings = new LightingSettings { name = "SkyLightingOnly" };
+                AssetDatabase.CreateAsset(settings, SkyLightingPath);
+            }
+            settings.bakedGI = false;
+            settings.realtimeGI = false;
+            EditorUtility.SetDirty(settings);
+            SceneManager.SetActiveScene(scene);
+            Lightmapping.lightingSettings = settings;
+            RenderSettings.defaultReflectionResolution = 256;
+            if (!Lightmapping.Bake())
+                Debug.LogError("[SceneBuilder] Sky lighting didn't bake for " + scene.path);
+            EditorSceneManager.SaveScene(scene);
         }
 
         static VolumeProfile DayProfile()

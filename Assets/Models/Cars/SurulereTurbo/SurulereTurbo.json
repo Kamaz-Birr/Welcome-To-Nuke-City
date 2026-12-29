@@ -1,0 +1,60 @@
+{
+  "id": "SurulereTurbo",
+  "model": "Surulere Turbo",
+  "real_car": "Plymouth Barracuda (1970)",
+  "target": {
+    "length": 4.742,
+    "width": 1.902,
+    "height": 1.293,
+    "wheelbase": 2.743
+  },
+  "delivered": {
+    "length": 4.8,
+    "width": 2.283,
+    "height": 1.31,
+    "wheelbase": 2.76
+  },
+  "scale": {
+    "width": 0.833,
+    "length": 0.988,
+    "height": 0.987,
+    "wheels": 0.987
+  },
+  "result": {
+    "length": 4.742,
+    "width": 1.902,
+    "height": 1.293,
+    "wheelbase": 2.727,
+    "track_front": 1.2,
+    "track_rear": 1.242,
+    "wheel_diameter_front": 0.772,
+    "wheel_diameter_rear": 0.772
+  },
+  "triangles": {
+    "Body": {
+      "delivered": 117095,
+      "game": 117095
+    },
+    "Wheel_FL": {
+      "delivered": 25224,
+      "game": 12000
+    },
+    "Wheel_FR": {
+      "delivered": 25224,
+      "game": 12000
+    },
+    "Wheel_RL": {
+      "delivered": 25224,
+      "game": 12000
+    },
+    "Wheel_RR": {
+      "delivered": 25224,
+      "game": 12000
+    },
+    "Wheel_Well_Liners": {
+      "delivered": 1152,
+      "game": 1152
+    }
+  },
+  "glb_mb": 12.6
+}

@@ -1,0 +1,60 @@
+{
+  "id": "LagoonRay",
+  "model": "Lagoon Ray",
+  "real_car": "Chevrolet Corvette Sting Ray (C2, 1967)",
+  "target": {
+    "length": 4.45,
+    "width": 1.768,
+    "height": 1.26,
+    "wheelbase": 2.489
+  },
+  "delivered": {
+    "length": 4.8,
+    "width": 2.242,
+    "height": 1.345,
+    "wheelbase": 2.94
+  },
+  "scale": {
+    "width": 0.789,
+    "length": 0.927,
+    "height": 0.937,
+    "wheels": 0.927
+  },
+  "result": {
+    "length": 4.45,
+    "width": 1.768,
+    "height": 1.26,
+    "wheelbase": 2.726,
+    "track_front": 1.487,
+    "track_rear": 1.499,
+    "wheel_diameter_front": 0.765,
+    "wheel_diameter_rear": 0.765
+  },
+  "triangles": {
+    "Body": {
+      "delivered": 97250,
+      "game": 97250
+    },
+    "Wheel_FL": {
+      "delivered": 59386,
+      "game": 12000
+    },
+    "Wheel_FR": {
+      "delivered": 59386,
+      "game": 12000
+    },
+    "Wheel_RL": {
+      "delivered": 59386,
+      "game": 12000
+    },
+    "Wheel_RR": {
+      "delivered": 59386,
+      "game": 12000
+    },
+    "Wheel_Well_Liners": {
+      "delivered": 1152,
+      "game": 1152
+    }
+  },
+  "glb_mb": 10.4
+}

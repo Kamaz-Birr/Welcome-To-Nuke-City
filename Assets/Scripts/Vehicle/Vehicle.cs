@@ -2,18 +2,23 @@ using System;
 using System.Collections.Generic;
 using NukeCity.Input;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace NukeCity.Vehicles
 {
     /// <summary>
-    /// A car: raycast suspension, magic-formula tyres, an engine with a
-    /// slipping launch clutch, and an automatic gearbox.
+    /// A car: raycast suspension, magic-formula tyres on each axle, an engine
+    /// (naturally aspirated, turbocharged or supercharged) with a slipping
+    /// launch clutch, an automatic gearbox, and differentials that share the
+    /// drive between the wheels.
     ///
     /// Forward is +Z. The wheels are found by name (Wheel_FL, Wheel_FR,
     /// Wheel_RL, Wheel_RR) under the "Model" child, and their modelled
-    /// positions and size become the suspension geometry. The Blender script
-    /// decides where the wheels are; the numbers below decide how the car
-    /// behaves.
+    /// positions and size become the suspension geometry; brake calipers
+    /// (Caliper_FL and so on), if the model has them, steer and ride with the
+    /// wheels without spinning. The model decides where the wheels are; the
+    /// numbers below decide how the car behaves. Each car in the pool sets
+    /// them from its own spec (Assets/Editor/CarSpecs.cs).
     ///
     /// Everything physical happens in FixedUpdate at the project's fixed step
     /// (1/120 s), on the Rigidbody's own pose rather than the interpolated
@@ -24,6 +29,43 @@ namespace NukeCity.Vehicles
     public class Vehicle : MonoBehaviour
     {
         public enum Drive { Front, Rear, All }
+        public enum Induction { Natural, Turbo, Supercharger }
+        public enum DiffType { Open, Clutch, Viscous }
+
+        /// <summary>
+        /// A differential: shares drive between two outputs (two wheels, or two
+        /// axles), and how hard it resists them turning at different speeds.
+        /// Open: an even split whatever happens, so drive leaks out of a spinning
+        /// wheel. Clutch (a limited-slip, like Chevrolet's Positraction): clutch
+        /// packs that lock in proportion to the drive going through. Viscous:
+        /// locks in proportion to the difference in speed.
+        /// </summary>
+        [Serializable]
+        public class Differential
+        {
+            public DiffType type = DiffType.Open;
+            [Tooltip("Clutch: locking torque with no drive at all, N·m")]
+            public float preload;
+            [Tooltip("Clutch: locking torque as a share of the drive, on the throttle")]
+            public float powerLock;
+            [Tooltip("Clutch: the same on the overrun")]
+            public float coastLock;
+            [Tooltip("Viscous: N·m per rad/s of speed difference")]
+            public float viscous;
+
+            public float Capacity(float torqueIn, float speedDifference)
+            {
+                switch (type)
+                {
+                    case DiffType.Clutch:
+                        return preload + (torqueIn >= 0f ? powerLock : coastLock) * Mathf.Abs(torqueIn);
+                    case DiffType.Viscous:
+                        return viscous * Mathf.Abs(speedDifference);
+                    default:
+                        return 0f;
+                }
+            }
+        }
 
         static readonly string[] WheelNames = { "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR" };
         const float RadPerSecToRpm = 60f / (2f * Mathf.PI);
@@ -40,6 +82,8 @@ namespace NukeCity.Vehicles
 
         [Tooltip("When off the car ignores the keyboard and pad, and whatever sets the *Input fields drives it (tests, replays, AI).")]
         public bool playerControlled = true;
+        [Tooltip("Which car of the pool this is (CarCatalog id).")]
+        public string carId = "";
 
         [Header("Chassis")]
         public Vector3 centreOfMass = new Vector3(0f, 0.52f, 0.12f);
@@ -59,8 +103,11 @@ namespace NukeCity.Vehicles
         public float antiRollRear = 7000f;
 
         [Header("Tyres")]
-        public TireModel tire = new TireModel();
+        [FormerlySerializedAs("tire")]
+        public TireModel tireFront = new TireModel();
+        public TireModel tireRear = new TireModel();
         public float wheelInertia = 1.1f;
+        [Tooltip("A driven wheel with its share of the driveshafts; the engine's own inertia comes on top while the clutch is in.")]
         public float drivenWheelInertia = 1.6f;
 
         [Header("Steering")]
@@ -68,9 +115,27 @@ namespace NukeCity.Vehicles
         public float highSpeedSteerDeg = 7f;
         [Tooltip("m/s at which lock is down to highSpeedSteerDeg")]
         public float steerFalloffSpeed = 45f;
+        [Tooltip("How fast the front wheels follow the steering, full lock per second; 0 is at once. A slow rack feels heavy.")]
+        public float steerRate = 0f;
 
         [Header("Engine")]
         public Drive drive = Drive.Rear;
+        [Tooltip("All-wheel drive: the share of the drive the front axle gets before the centre differential locks.")]
+        [Range(0f, 1f)] public float frontTorqueShare = 0.5f;
+        public Differential diffFront = new Differential();
+        public Differential diffRear = new Differential();
+        public Differential diffCentre = new Differential();
+        [Tooltip("Flywheel, crank and clutch, kg·m². A light one revs up and down fast; a heavy one slows the wheels' spin-up in low gears.")]
+        public float engineInertia = 0.15f;
+        public Induction induction = Induction.Natural;
+        [Tooltip("Turbo: boost starts to build from here")]
+        public float spoolStartRpm = 2000f;
+        [Tooltip("Turbo: full boost from here")]
+        public float fullBoostRpm = 3000f;
+        [Tooltip("Turbo: seconds for the boost to build once the revs are there (lag)")]
+        public float spoolTime = 0.4f;
+        [Tooltip("Turbo: torque off boost, as a share of the torque curve (which is at full boost)")]
+        [Range(0f, 1f)] public float offBoostTorque = 0.6f;
         [Tooltip("(rpm, N·m) points, linearly interpolated.")]
         public Vector2[] torqueCurve =
         {
@@ -88,6 +153,8 @@ namespace NukeCity.Vehicles
         [Header("Gearbox")]
         public float[] gearRatios = { 3.45f, 2.10f, 1.45f, 1.10f, 0.88f };
         public float reverseRatio = 3.30f;
+        [Tooltip("m/s. In reverse the drive is cut above this (about 32 km/h), as on most road cars.")]
+        public float reverseMaxSpeed = 9f;
         [Tooltip("m/s. Reverse (or first, coming out of it) only goes in below this, so the clutch can take up a slow roll the wrong way; any faster, the driver has to brake first.")]
         public float directionChangeSpeed = 2f;
         public float finalDrive = 4.06f;
@@ -104,12 +171,16 @@ namespace NukeCity.Vehicles
         public bool absEnabled = true;
         public bool tractionControl = true;
         public float tractionSlip = 0.12f;
+        [Tooltip("Traction control also eases the drive when the rear tyres slide this many degrees more than the fronts: the tail stepping out under power. 0 leaves it to the driver.")]
+        public float stabilityAngle = 6f;
 
         [Header("Aero")]
         [Tooltip("½·ρ·Cd·A, N per (m/s)²")]
         public float drag = 0.40f;
-        [Tooltip("N per (m/s)²")]
-        public float downforce = 0.12f;
+        [Tooltip("Pressing the front axle down, N per (m/s)²; negative lifts it")]
+        public float downforceFront = 0.05f;
+        [Tooltip("Pressing the rear axle down, N per (m/s)²; negative lifts it")]
+        public float downforceRear = 0.07f;
         public float rollingResistance = 0.013f;
 
         // Controls, 0..1 (steer -1..1, positive is right).
@@ -131,6 +202,14 @@ namespace NukeCity.Vehicles
         [NonSerialized] public Vector3 acceleration;      // smoothed, car space, m/s²
         [NonSerialized] public float tractionCut;         // how much throttle traction control is taking away
         [NonSerialized] public float jolt;                // unsmoothed acceleration this tick, m/s² (bumps and crashes)
+        [NonSerialized] public float boost;               // 0..1: turbo boost, or supercharger load
+        [NonSerialized] public float engineLoad;          // engine torque as a share of its peak; negative on the overrun
+        [NonSerialized] public float throttleApplied;     // the throttle the engine is getting, after traction control
+
+        /// <summary>The throttle shut on a boosted turbo: the blow-off valve vents.</summary>
+        public event Action BlowOff;
+        /// <summary>A gear change has started (old gear, new gear).</summary>
+        public event Action<int, int> GearChanged;
 
         /// <summary>
         /// Where <see cref="ResetCar"/> puts the car, given where it is now. Unset,
@@ -145,14 +224,57 @@ namespace NukeCity.Vehicles
         float _wheelbase = 2.45f;
         float _track = 1.56f;
         float _driveRadius = 0.33f;
+        float _frontAxleZ = 1.22f;
+        float _rearAxleZ = -1.23f;
         float _shiftTimer;
+        float _steer;
+        float _peakTorque = 1f;
+        bool _blowOffArmed;
         Vector3 _lastVelocity;
         bool _resetRequested;
+
+        /// <summary>Distance between the axles, m (from the model).</summary>
+        public float Wheelbase => _wheelbase;
+        /// <summary>Bumper to bumper, m (from the body's collision boxes).</summary>
+        public float Length { get; private set; } = 4.2f;
+        /// <summary>The driven wheels' rolling radius, m (from the model).</summary>
+        public float DriveRadius => _driveRadius;
+        /// <summary>The weaker axle's tyre grip, as a friction coefficient.</summary>
+        public float PeakGrip => Mathf.Min(tireFront.peakFriction, tireRear.peakFriction);
+        /// <summary>Mid-shift, the clutch open.</summary>
+        public bool Shifting => _shiftTimer > 0f;
+        /// <summary>At the rev limiter with the throttle open: the fuel is being cut.</summary>
+        public bool OnLimiter => engineRpm >= limiterRpm - 40f && throttleApplied > 0.3f;
+
+        /// <summary>
+        /// Roughly how fast the car goes flat out on the level, m/s: where drag and
+        /// rolling resistance use up all the power, or the limiter in top gear,
+        /// whichever comes first.
+        /// </summary>
+        public float TopSpeedEstimate
+        {
+            get
+            {
+                float geared = limiterRpm / RadPerSecToRpm / (gearRatios[gearRatios.Length - 1] * finalDrive) * _driveRadius;
+                float power = 0f;
+                foreach (Vector2 p in torqueCurve)
+                    power = Mathf.Max(power, p.x / RadPerSecToRpm * p.y);
+                power *= efficiency;
+                float weight = (Body != null ? Body.mass : GetComponent<Rigidbody>().mass) * 9.81f;
+                float v = 30f;
+                for (int i = 0; i < 30; i++)
+                    v = Mathf.Pow(Mathf.Max(power - rollingResistance * weight * v, 0f) / Mathf.Max(drag, 0.01f), 1f / 3f);
+                return Mathf.Min(geared, v);
+            }
+        }
 
         void Awake()
         {
             Body = GetComponent<Rigidbody>();
-            tire.Prepare();
+            tireFront.Prepare();
+            tireRear.Prepare();
+            foreach (Vector2 p in torqueCurve)
+                _peakTorque = Mathf.Max(_peakTorque, p.y);
             Body.centerOfMass = centreOfMass;
             Body.inertiaTensor = bodyInertia;
             Body.inertiaTensorRotation = Quaternion.identity;
@@ -164,6 +286,11 @@ namespace NukeCity.Vehicles
             Body.interpolation = RigidbodyInterpolation.Interpolate;
             engineRpm = idleRpm;
             BuildWheels();
+            float length = 0f;
+            foreach (BoxCollider box in GetComponentsInChildren<BoxCollider>())
+                length = Mathf.Max(length, box.size.z * box.transform.lossyScale.z);
+            if (length > 1f)
+                Length = length / 0.97f;   // the boxes stop just short of the bumpers
         }
 
         void FixedUpdate()
@@ -202,7 +329,12 @@ namespace NukeCity.Vehicles
             ApplyTires(rot, up, dt);
 
             Body.AddForce(-v * v.magnitude * drag);
-            Body.AddForce(-up * downforce * forwardSpeed * forwardSpeed);
+            // Downforce (or lift) on each axle, at the centre of mass's height so it
+            // only shifts load between the axles rather than pitching the car.
+            float v2 = forwardSpeed * forwardSpeed;
+            Vector3 pos = Body.position;
+            Body.AddForceAtPosition(-up * downforceFront * v2, pos + rot * new Vector3(0f, centreOfMass.y, _frontAxleZ));
+            Body.AddForceAtPosition(-up * downforceRear * v2, pos + rot * new Vector3(0f, centreOfMass.y, _rearAxleZ));
         }
 
         void Update()
@@ -280,6 +412,15 @@ namespace NukeCity.Vehicles
                     Vector3 size = mf.sharedMesh.bounds.size;
                     w.radius = Mathf.Max(size.y, size.z) * 0.5f;
                 }
+                Transform caliper = FindDeep(model, "Caliper_" + wheelName.Substring(6));
+                if (caliper != null)
+                {
+                    w.caliper = caliper;
+                    w.caliperCarToParent = (worldToCar * caliper.parent.localToWorldMatrix).inverse;
+                    Matrix4x4 caliperRest = worldToCar * caliper.localToWorldMatrix;
+                    w.caliperRestRotation = caliperRest.rotation;
+                    w.caliperOffset = caliperRest.GetPosition() - w.restPosition;
+                }
                 w.spring = w.isFront ? springFront : springRear;
                 w.bump = w.isFront ? bumpFront : bumpRear;
                 w.rebound = w.isFront ? reboundFront : reboundRear;
@@ -291,6 +432,8 @@ namespace NukeCity.Vehicles
 
             _wheelbase = Mathf.Abs(wheels[0].restPosition.z - wheels[2].restPosition.z);
             _track = Mathf.Abs(wheels[0].restPosition.x - wheels[1].restPosition.x);
+            _frontAxleZ = (wheels[0].restPosition.z + wheels[1].restPosition.z) * 0.5f;
+            _rearAxleZ = (wheels[2].restPosition.z + wheels[3].restPosition.z) * 0.5f;
             float radii = 0f;
             int count = 0;
             foreach (var w in wheels)
@@ -335,9 +478,10 @@ namespace NukeCity.Vehicles
         {
             if (wheels.Count != 4)
                 return;
+            _steer = steerRate > 0f ? Mathf.MoveTowards(_steer, steerInput, steerRate * Time.fixedDeltaTime) : steerInput;
             float speed = Mathf.Abs(forwardSpeed);
             float lockRad = Mathf.Deg2Rad * Mathf.Lerp(maxSteerDeg, highSpeedSteerDeg, Mathf.Clamp01(speed / steerFalloffSpeed));
-            float angle = -steerInput * lockRad;   // positive turns left
+            float angle = -_steer * lockRad;   // positive turns left
             Wheel fl = wheels[0];
             Wheel fr = wheels[1];
             if (Mathf.Abs(angle) < 1e-4f)
@@ -439,17 +583,27 @@ namespace NukeCity.Vehicles
             // Throttle drives forwards, reverse drives backwards, and the brake
             // brakes whichever way the car is going.
             float driveCmd = gear < 0 ? reverseInput : throttleInput;
+            if (gear < 0)
+                driveCmd *= Mathf.Clamp01((reverseMaxSpeed + forwardSpeed) / 1.5f);   // eases off over the last 1.5 m/s
             float brakeCmd = brakeInput;
             UpdateGear(dt, driveCmd);
             driveCmd *= 1f - TractionControl(dt);
 
+            throttleApplied = driveCmd;
+            UpdateBoost(driveCmd, dt);
+            float boosted = induction == Induction.Turbo ? Mathf.Lerp(offBoostTorque, 1f, boost) : 1f;
+
             float ratio = TotalRatio();
             float engineTorque = 0f;
+            bool clutchIn = false;
             float wheelRpm = DrivenOmega() * ratio * RadPerSecToRpm;
+            // How fast the revs can move on their own (clutch open), against the
+            // flywheel: a light one flares and falls fast, a heavy one lazily.
+            float revRate = 0.15f / Mathf.Max(engineInertia, 0.02f);
             if (_shiftTimer > 0f)
             {
                 // Clutch open mid-shift: no drive, revs fall toward the new gear.
-                engineRpm = Mathf.MoveTowards(engineRpm, Mathf.Max(wheelRpm, idleRpm), dt * 20000f);
+                engineRpm = Mathf.MoveTowards(engineRpm, Mathf.Max(wheelRpm, idleRpm), dt * 20000f * revRate);
             }
             else
             {
@@ -458,37 +612,131 @@ namespace NukeCity.Vehicles
                 {
                     // Pulling away: the clutch slips, the engine holds launch revs
                     // and its torque goes straight through to the wheels.
-                    engineRpm = Mathf.MoveTowards(engineRpm, slipTarget, dt * 12000f);
-                    engineTorque = TorqueAt(engineRpm) * driveCmd;
+                    engineRpm = Mathf.MoveTowards(engineRpm, slipTarget, dt * 12000f * revRate);
+                    engineTorque = TorqueAt(engineRpm) * boosted * driveCmd;
                 }
                 else if (wheelRpm < idleRpm)
                 {
                     // Rolling slower than idle with the throttle shut: clutch
                     // open, so the car neither creeps away on its own nor stalls.
-                    engineRpm = Mathf.MoveTowards(engineRpm, idleRpm, dt * 6000f);
+                    engineRpm = Mathf.MoveTowards(engineRpm, idleRpm, dt * 6000f * revRate);
                 }
                 else
                 {
                     // Clutch locked: the engine turns with the wheels. Wheelspin
                     // drives the revs up into the limiter, as it would for real.
+                    clutchIn = true;
                     engineRpm = wheelRpm;
                     float open = engineRpm < limiterRpm ? driveCmd : 0f;
-                    engineTorque = TorqueAt(engineRpm) * open - engineBraking * engineRpm * (1f - open);
+                    engineTorque = TorqueAt(engineRpm) * boosted * open - engineBraking * engineRpm * (1f - open);
                 }
             }
+            engineLoad = engineTorque / _peakTorque;
 
-            int drivenCount = 0;
+            // With the clutch in, the engine's own inertia spins with the driven
+            // wheels, multiplied by the square of the gearing: in first it is
+            // most of what they have to spin up.
+            float reflected = clutchIn ? engineInertia * ratio * ratio : 0f;
             foreach (var w in wheels)
-                if (w.driven)
-                    drivenCount++;
-            float perWheel = engineTorque * ratio * efficiency / drivenCount;
+                w.inertia = w.driven ? drivenWheelInertia + reflected * DriveShare(w) : wheelInertia;
+
+            SplitDrive(engineTorque * ratio * efficiency, dt);
             foreach (var w in wheels)
             {
-                w.driveTorque = w.driven ? perWheel : 0f;
                 w.brakeTorque = brakeCmd * (w.isFront ? brakeTorqueFront : brakeTorqueRear);
                 w.handbrakeTorque = w.isFront ? 0f : handbrakeInput * handbrakeTorque;
                 w.absEnabled = absEnabled;
             }
+        }
+
+        /// <summary>
+        /// A turbo's boost builds with the revs, then with time (the lag), and
+        /// dumps when the throttle shuts; a supercharger's follows the throttle.
+        /// </summary>
+        void UpdateBoost(float driveCmd, float dt)
+        {
+            float target = 0f;
+            float tau = 0.12f;
+            if (induction == Induction.Turbo)
+            {
+                target = driveCmd * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(spoolStartRpm, fullBoostRpm, engineRpm));
+                if (target > boost)
+                    tau = Mathf.Max(spoolTime, 0.02f);
+                if (driveCmd > 0.6f)
+                    _blowOffArmed = true;
+                if (_blowOffArmed && driveCmd < 0.15f && boost > 0.45f)
+                {
+                    _blowOffArmed = false;
+                    BlowOff?.Invoke();
+                }
+            }
+            else if (induction == Induction.Supercharger)
+            {
+                target = driveCmd;
+                tau = 0.05f;
+            }
+            boost += (target - boost) * (1f - Mathf.Exp(-dt / tau));
+        }
+
+        /// <summary>This wheel's share of the engine's drive with the differentials open.</summary>
+        float DriveShare(Wheel w)
+        {
+            if (!w.driven)
+                return 0f;
+            if (drive != Drive.All)
+                return 0.5f;
+            return 0.5f * (w.isFront ? frontTorqueShare : 1f - frontTorqueShare);
+        }
+
+        /// <summary>Shares the drive at the wheels (N·m in all) out through the differentials.</summary>
+        void SplitDrive(float total, float dt)
+        {
+            foreach (var w in wheels)
+                w.driveTorque = 0f;
+            if (drive == Drive.All)
+            {
+                float front = total * frontTorqueShare;
+                float rear = total - front;
+                float frontOmega = (wheels[0].omega + wheels[1].omega) * 0.5f;
+                float rearOmega = (wheels[2].omega + wheels[3].omega) * 0.5f;
+                // the centre differential moves drive from the faster axle to the slower
+                float lockTorque = Lock(diffCentre, total, frontOmega - rearOmega,
+                    wheels[0].inertia + wheels[1].inertia, wheels[2].inertia + wheels[3].inertia, dt);
+                AxleDrive(0, front - lockTorque * 0.5f, diffFront, dt);
+                AxleDrive(2, rear + lockTorque * 0.5f, diffRear, dt);
+            }
+            else if (drive == Drive.Front)
+            {
+                AxleDrive(0, total, diffFront, dt);
+            }
+            else
+            {
+                AxleDrive(2, total, diffRear, dt);
+            }
+        }
+
+        void AxleDrive(int left, float torque, Differential diff, float dt)
+        {
+            Wheel l = wheels[left];
+            Wheel r = wheels[left + 1];
+            float lockTorque = Lock(diff, torque, l.omega - r.omega, l.inertia, r.inertia, dt);
+            l.driveTorque = (torque - lockTorque) * 0.5f;
+            r.driveTorque = (torque + lockTorque) * 0.5f;
+        }
+
+        /// <summary>
+        /// The torque a differential takes from its faster output and gives to the
+        /// slower one (signed like speedDifference = a - b): up to what its locking
+        /// can hold, and never more than would bring the two to the same speed in
+        /// a step (half of it, so it settles rather than overshoots).
+        /// </summary>
+        static float Lock(Differential diff, float torqueIn, float speedDifference, float inertiaA, float inertiaB, float dt)
+        {
+            if (diff.type == DiffType.Open || Mathf.Abs(speedDifference) < 1e-4f)
+                return 0f;
+            float capacity = diff.Capacity(torqueIn, speedDifference);
+            float needed = 2f * Mathf.Abs(speedDifference) / (dt * (1f / inertiaA + 1f / inertiaB));
+            return Mathf.Sign(speedDifference) * Mathf.Min(capacity, 0.5f * needed);
         }
 
         /// <summary>
@@ -526,14 +774,17 @@ namespace NukeCity.Vehicles
             {
                 gear++;
                 _shiftTimer = shiftTime;
+                GearChanged?.Invoke(gear - 1, gear);
             }
             else if (gear > 1)
             {
-                float downshiftAt = Mathf.Lerp(2200f, 3800f, driveCmd);
+                // a third to a half of the redline: a high-revving engine is kept high
+                float downshiftAt = Mathf.Lerp(0.32f, 0.56f, driveCmd) * redlineRpm;
                 if (rpm < downshiftAt && RoadRpm(gear - 1) < upshiftRpm - 500f)
                 {
                     gear--;
                     _shiftTimer = shiftTime * 0.6f;
+                    GearChanged?.Invoke(gear + 1, gear);
                 }
             }
         }
@@ -551,6 +802,18 @@ namespace NukeCity.Vehicles
                     float slip = w.slipRatio * direction;
                     if (slip > tractionSlip)
                         target = Mathf.Max(target, Mathf.Clamp((slip - tractionSlip) / 0.10f, 0f, 0.9f));
+                }
+                // Power oversteer: the driven rears sliding wider than the fronts
+                // means the drive is pushing the tail round. Ease it, so a twitch
+                // on a straight doesn't become a spin; a slide held on the
+                // throttle out of a corner still gets most of it.
+                if (stabilityAngle > 0f && drive != Drive.Front && gear > 0 && forwardSpeed > 5f)
+                {
+                    float front = (Mathf.Abs(wheels[0].slipAngle) + Mathf.Abs(wheels[1].slipAngle)) * 0.5f;
+                    float rear = (Mathf.Abs(wheels[2].slipAngle) + Mathf.Abs(wheels[3].slipAngle)) * 0.5f;
+                    float over = (rear - front) * Mathf.Rad2Deg - stabilityAngle;
+                    if (over > 0f)
+                        target = Mathf.Max(target, Mathf.Clamp(over / 6f, 0f, 0.9f));
                 }
             }
             // Cut quickly, give it back gently.
@@ -573,18 +836,21 @@ namespace NukeCity.Vehicles
             return Mathf.Abs(forwardSpeed) / _driveRadius * gearRatios[g - 1] * finalDrive * RadPerSecToRpm;
         }
 
+        /// <summary>
+        /// The speed the differentials turn the gearbox at: the average of each
+        /// axle's wheels, and for all-wheel drive the axles weighted as the
+        /// centre differential splits them.
+        /// </summary>
         float DrivenOmega()
         {
-            float total = 0f;
-            int count = 0;
-            foreach (var w in wheels)
+            float front = (wheels[0].omega + wheels[1].omega) * 0.5f;
+            float rear = (wheels[2].omega + wheels[3].omega) * 0.5f;
+            switch (drive)
             {
-                if (!w.driven)
-                    continue;
-                total += w.omega;
-                count++;
+                case Drive.Front: return front;
+                case Drive.Rear: return rear;
+                default: return front * frontTorqueShare + rear * (1f - frontTorqueShare);
             }
-            return total / count;
         }
 
         float TorqueAt(float rpm)
@@ -606,6 +872,7 @@ namespace NukeCity.Vehicles
             Vector3 forward = rot * Vector3.forward;
             foreach (var w in wheels)
             {
+                TireModel tire = w.isFront ? tireFront : tireRear;
                 if (!w.grounded)
                 {
                     w.StepTire(tire, 0f, 0f, dt);
@@ -640,6 +907,13 @@ namespace NukeCity.Vehicles
                     * w.restRotation;
                 Matrix4x4 local = w.carToParent * Matrix4x4.TRS(centre, facing, Vector3.one);
                 w.visual.SetLocalPositionAndRotation(local.GetPosition(), local.rotation);
+                if (w.caliper != null)
+                {
+                    // steers and rides with the wheel, but doesn't spin
+                    Quaternion steer = Quaternion.AngleAxis(-w.steer * Mathf.Rad2Deg, Vector3.up);
+                    Matrix4x4 c = w.caliperCarToParent * Matrix4x4.TRS(centre + steer * w.caliperOffset, steer * w.caliperRestRotation, Vector3.one);
+                    w.caliper.SetLocalPositionAndRotation(c.GetPosition(), c.rotation);
+                }
             }
         }
 

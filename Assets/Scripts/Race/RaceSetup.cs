@@ -23,6 +23,7 @@ namespace NukeCity.Race
     /// A built player also takes these from its command line:
     ///   --race, --time-trial        the mode (free drive otherwise)
     ///   --circuit=ObalendeLoop      a circuit id from the catalog
+    ///   --car=OkadaR9               a car id from the car catalog
     ///   --laps=2  --opponents=5
     /// </summary>
     public static class RaceSetup
@@ -32,6 +33,8 @@ namespace NukeCity.Race
         public static RaceMode Mode = RaceMode.FreeDrive;
         /// <summary>Catalog id of the circuit; null keeps the scene's own.</summary>
         public static string CircuitId;
+        /// <summary>Car catalog id of the player's car; null keeps the scene's own.</summary>
+        public static string CarId;
         /// <summary>Laps in a race; 0 takes the circuit's own number.</summary>
         public static int Laps;
         public static int Opponents = 5;
@@ -55,6 +58,7 @@ namespace NukeCity.Race
         {
             Mode = RaceMode.FreeDrive;
             CircuitId = null;
+            CarId = null;
             Laps = 0;
             Opponents = 5;
             _fromCommandLine = false;
@@ -79,6 +83,10 @@ namespace NukeCity.Race
                 {
                     CircuitId = arg.Substring("--circuit=".Length);
                     _fromCommandLine = true;
+                }
+                else if (arg.StartsWith("--car="))
+                {
+                    CarId = arg.Substring("--car=".Length);
                 }
                 else if (arg.StartsWith("--laps=") && int.TryParse(arg.Substring(7), NumberStyles.Integer, CultureInfo.InvariantCulture, out int laps))
                     Laps = Mathf.Max(1, laps);

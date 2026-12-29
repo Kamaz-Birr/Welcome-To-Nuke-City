@@ -119,7 +119,7 @@ namespace NukeCity.Tests
             {
                 RaceDriver d = e.isPlayer ? me : e.driver;
                 if (d != null && d.resets > 0)
-                    report.Info($"  {e.name} reset at", string.Join(", ", d.resetAt.Select(m => $"{m:F0} m")));
+                    report.Info($"  {e.name} ({e.carName}) reset at", string.Join(", ", d.resetAt.Select(m => $"{m:F0} m")));
                 if (!e.finished)
                     report.Info($"  {e.name} unfinished", $"lap {e.lap + 1}, {track.distances[Mathf.Max(e.index, 0)]:F0} m, {e.car.SpeedKmh:F0} km/h");
             }
@@ -145,7 +145,7 @@ namespace NukeCity.Tests
             for (int k = 0; k < race.order.Count; k++)
             {
                 RaceControl.Entrant e = race.order[k];
-                report.Info($"  {e.position}. {e.name}", $"{LapTimer.FormatTime(e.finishTime)}  best {LapTimer.FormatTime(e.bestLap)}");
+                report.Info($"  {e.position}. {e.name} ({e.carName})", $"{LapTimer.FormatTime(e.finishTime)}  best {LapTimer.FormatTime(e.bestLap)}");
             }
             float spread = (float)(race.order[race.order.Count - 1].finishTime - winner.finishTime);
             report.Check("first to last at the flag", spread, 0.5f, 60f, "s");
@@ -168,7 +168,7 @@ namespace NukeCity.Tests
                 if (other == null && hit < 4f)
                     return;
                 string what = other != null ? race.entrants.FirstOrDefault(e => e.car == other)?.name ?? other.name : c.collider.name;
-                log.Add($"{race.raceTime:F1} s {entrant.name} hit {what} at {hit * 3.6f:F0} km/h, {race.track.distances[Mathf.Max(entrant.index, 0)]:F0} m");
+                log.Add($"{race.raceTime:F1} s {entrant.name} ({entrant.carName}) hit {what} at {hit * 3.6f:F0} km/h, {race.track.distances[Mathf.Max(entrant.index, 0)]:F0} m");
             }
         }
     }

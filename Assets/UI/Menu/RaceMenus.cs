@@ -124,7 +124,8 @@ namespace NukeCity.UI
                 string time = k == 0 ? LapTimer.FormatTime(e.finishTime) : "+" + (e.finishTime - winner).ToString("0.000");
                 if (!e.finished)
                     time += " *";
-                _table.Add(Row(e.position.ToString(), e.colour, e.name, time, LapTimer.FormatTime(e.bestLap), e.isPlayer, false));
+                string who = string.IsNullOrEmpty(e.carName) ? e.name : $"{e.name}  ·  {e.carName}";
+                _table.Add(Row(e.position.ToString(), e.colour, who, time, LapTimer.FormatTime(e.bestLap), e.isPlayer, false));
             }
             _again.Focus();
         }

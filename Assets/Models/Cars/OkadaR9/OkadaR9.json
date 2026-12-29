@@ -1,0 +1,60 @@
+{
+  "id": "OkadaR9",
+  "model": "Okada R9",
+  "real_car": "Aston Martin Vantage (2018)",
+  "target": {
+    "length": 4.465,
+    "width": 1.942,
+    "height": 1.273,
+    "wheelbase": 2.704
+  },
+  "delivered": {
+    "length": 4.8,
+    "width": 2.189,
+    "height": 1.404,
+    "wheelbase": 2.912
+  },
+  "scale": {
+    "width": 0.887,
+    "length": 0.93,
+    "height": 0.907,
+    "wheels": 0.907
+  },
+  "result": {
+    "length": 4.465,
+    "width": 1.942,
+    "height": 1.273,
+    "wheelbase": 2.709,
+    "track_front": 1.636,
+    "track_rear": 1.636,
+    "wheel_diameter_front": 0.713,
+    "wheel_diameter_rear": 0.713
+  },
+  "triangles": {
+    "Body": {
+      "delivered": 71193,
+      "game": 71193
+    },
+    "Wheel_FL": {
+      "delivered": 24968,
+      "game": 12000
+    },
+    "Wheel_FR": {
+      "delivered": 24968,
+      "game": 12000
+    },
+    "Wheel_RL": {
+      "delivered": 24968,
+      "game": 12000
+    },
+    "Wheel_RR": {
+      "delivered": 24968,
+      "game": 12000
+    },
+    "Wheel_Well_Liners": {
+      "delivered": 1152,
+      "game": 1152
+    }
+  },
+  "glb_mb": 8.8
+}

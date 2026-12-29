@@ -32,6 +32,7 @@ namespace NukeCity.Tests
         Report report;
         int resets;
         float timeScale;
+        float volume;
 
         float heldThrottle, heldBrake, heldReverse, heldHandbrake;
 
@@ -46,6 +47,8 @@ namespace NukeCity.Tests
             base.Setup();
             timeScale = Time.timeScale;
             Time.timeScale = 1f;   // real time: the controls are read once a frame, as in the game
+            volume = AudioListener.volume;
+            AudioListener.volume = 0f;   // the test car's engine runs: not for listening
             DrivingActions.Create();
             pads = new GameObject("Controllers").AddComponent<Controllers>();
             pads.quietWhenUnfocused = false;   // the Editor may not have focus during a test run
@@ -66,6 +69,7 @@ namespace NukeCity.Tests
         public override void TearDown()
         {
             Time.timeScale = timeScale;
+            AudioListener.volume = volume;
             Object.DestroyImmediate(rumble.gameObject);
             Object.DestroyImmediate(chase.gameObject);
             Object.DestroyImmediate(car.gameObject);
@@ -216,8 +220,9 @@ namespace NukeCity.Tests
 
             // On dry tarmac this car has the grip for its power, so spin the
             // wheels on something slippery instead, with traction control off.
-            float dryGrip = car.tire.peakFriction;
-            car.tire.peakFriction = 0.4f;
+            float dryFront = car.tireFront.peakFriction, dryRear = car.tireRear.peakFriction;
+            car.tireFront.peakFriction = 0.4f;
+            car.tireRear.peakFriction = 0.4f;
             car.tractionControl = false;
             Set(pad.rightTrigger, 1f);
             Vector2 sent = Vector2.zero;
@@ -225,7 +230,8 @@ namespace NukeCity.Tests
             report.Check("wheelspin on a slippery surface: light motor", peak.x, 0.15f, 0.6f);
             report.Check("wheelspin on a slippery surface: heavy motor", peak.y, 0f, 0.1f);
             report.Check("the pad received it (light motor)", sent.x, 0.15f, 0.6f);
-            car.tire.peakFriction = dryGrip;
+            car.tireFront.peakFriction = dryFront;
+            car.tireRear.peakFriction = dryRear;
             car.tractionControl = true;
             yield return Park();
             yield return AccelerateTo(60f);

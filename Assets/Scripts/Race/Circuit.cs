@@ -38,7 +38,9 @@ namespace NukeCity.Race
         public LapTimer timer;
         [Tooltip("The circuits the menu can choose from")]
         public CircuitCatalog catalog;
-        [Tooltip("The car the AI drivers race in")]
+        [Tooltip("The cars: the player's choice, and the pool the AI drivers race in")]
+        public CarCatalog cars;
+        [Tooltip("The car the AI drivers race in when there is no catalog")]
         public GameObject opponentPrefab;
 
         /// <summary>The race, in race mode (null otherwise).</summary>
@@ -60,17 +62,42 @@ namespace NukeCity.Race
                 else
                     Debug.LogWarning($"circuit: no circuit '{RaceSetup.CircuitId}' in the catalog");
             }
+            UseChosenCar();
+        }
+
+        /// <summary>
+        /// Swaps the scene's car for the one the menu chose, in the same place.
+        /// The rest of the scene picks the car up from here in Start.
+        /// </summary>
+        void UseChosenCar()
+        {
+            if (cars == null || car == null || string.IsNullOrEmpty(RaceSetup.CarId) || car.carId == RaceSetup.CarId)
+                return;
+            CarCatalog.Entry entry = cars.Find(RaceSetup.CarId);
+            if (entry == null || entry.prefab == null)
+            {
+                Debug.LogWarning($"circuit: no car '{RaceSetup.CarId}' in the catalog");
+                return;
+            }
+            GameObject old = car.gameObject;
+            old.SetActive(false);
+            var chosen = Instantiate(entry.prefab, old.transform.position, old.transform.rotation);
+            chosen.name = entry.id;
+            car = chosen.GetComponent<Vehicle>();
+            car.playerControlled = true;
+            Destroy(old);
         }
 
         void Start()
         {
             ParseArgs();
             track.Build();
-            if (RaceSetup.Mode == RaceMode.Race && opponentPrefab != null)
+            if (RaceSetup.Mode == RaceMode.Race && (cars != null || opponentPrefab != null))
             {
                 Race = gameObject.AddComponent<RaceControl>();
                 Race.track = track;
                 Race.player = car;
+                Race.cars = cars;
                 Race.carPrefab = opponentPrefab;
                 Race.laps = RaceSetup.Laps > 0 ? RaceSetup.Laps : Entry != null ? Entry.raceLaps : 2;
                 Race.opponents = RaceSetup.Opponents;

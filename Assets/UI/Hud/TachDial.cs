@@ -4,9 +4,9 @@ using UnityEngine.UIElements;
 namespace NukeCity.UI
 {
     /// <summary>
-    /// The tachometer: a dark disc, a 260° scale from 0 to 8 (thousand rpm)
-    /// with the red zone from the redline up, the revs filled in, and the
-    /// needle. Speed and gear are Labels laid over it by the HUD's USS.
+    /// The tachometer: a dark disc, a 260° scale from 0 to maxRpm (in thousands
+    /// of rpm) with the red zone from the redline up, the revs filled in, and
+    /// the needle. Speed and gear are Labels laid over it by the HUD's USS.
     /// </summary>
     [UxmlElement]
     public partial class TachDial : VisualElement
@@ -18,8 +18,20 @@ namespace NukeCity.UI
 
         float _rpm;
         float _redline = 6800f;
+        float _maxRpm = 8000f;
 
-        [UxmlAttribute] public float maxRpm = 8000f;
+        [UxmlAttribute]
+        public float maxRpm
+        {
+            get => _maxRpm;
+            set
+            {
+                if (Mathf.Approximately(value, _maxRpm))
+                    return;
+                _maxRpm = value;
+                MarkDirtyRepaint();
+            }
+        }
 
         public float Rpm
         {
@@ -74,9 +86,10 @@ namespace NukeCity.UI
             p.lineWidth = 3f;
             p.strokeColor = Color.white;
             var numeral = new Color(1f, 1f, 1f, 0.85f);
-            for (int i = 0; i <= 8; i++)
+            int marks = Mathf.Max(1, Mathf.RoundToInt(maxRpm / 1000f));
+            for (int i = 0; i <= marks; i++)
             {
-                float a = (StartDeg + SweepDeg * i / 8f) * Mathf.Deg2Rad;
+                float a = (StartDeg + SweepDeg * i / marks) * Mathf.Deg2Rad;
                 var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
                 p.BeginPath();
                 p.MoveTo(c + d * (r - 20f));

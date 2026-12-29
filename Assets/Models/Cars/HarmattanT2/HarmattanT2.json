@@ -1,0 +1,60 @@
+{
+  "id": "HarmattanT2",
+  "model": "Harmattan T2",
+  "real_car": "Citroen SM (1970)",
+  "target": {
+    "length": 4.893,
+    "width": 1.836,
+    "height": 1.324,
+    "wheelbase": 2.95
+  },
+  "delivered": {
+    "length": 4.8,
+    "width": 2.111,
+    "height": 1.195,
+    "wheelbase": 3.032
+  },
+  "scale": {
+    "width": 0.87,
+    "length": 1.019,
+    "height": 1.108,
+    "wheels": 1.019
+  },
+  "result": {
+    "length": 4.893,
+    "width": 1.836,
+    "height": 1.324,
+    "wheelbase": 3.09,
+    "track_front": 1.45,
+    "track_rear": 1.587,
+    "wheel_diameter_front": 0.669,
+    "wheel_diameter_rear": 0.669
+  },
+  "triangles": {
+    "Body": {
+      "delivered": 97214,
+      "game": 97214
+    },
+    "Wheel_FL": {
+      "delivered": 24529,
+      "game": 12000
+    },
+    "Wheel_FR": {
+      "delivered": 24529,
+      "game": 12000
+    },
+    "Wheel_RL": {
+      "delivered": 24529,
+      "game": 12000
+    },
+    "Wheel_RR": {
+      "delivered": 24529,
+      "game": 12000
+    },
+    "Wheel_Well_Liners": {
+      "delivered": 1152,
+      "game": 1152
+    }
+  },
+  "glb_mb": 10.5
+}

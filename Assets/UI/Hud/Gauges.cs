@@ -94,7 +94,8 @@ namespace NukeCity.UI
                 return;
 
             _tach.Redline = vehicle.redlineRpm;
-            _tach.maxRpm = 8000f;
+            // the dial's scale fits the car: 8 for most, 10 for the Okada R9
+            _tach.maxRpm = Mathf.Max(8000f, Mathf.Ceil((vehicle.limiterRpm + 300f) / 1000f) * 1000f);
             _tach.Rpm = vehicle.engineRpm;
             _speed.text = Mathf.RoundToInt(vehicle.SpeedKmh).ToString();
             _gear.text = vehicle.GearLabel;

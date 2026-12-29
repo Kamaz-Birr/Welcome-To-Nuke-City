@@ -9,12 +9,6 @@ EditorBuildSettings:
     path: Assets/Scenes/Menu.unity
     guid: e91bbba414a05e24d8d2316c729773f4
   - enabled: 1
-    path: Assets/Scenes/Testbed.unity
-    guid: 3548b831cb485df469fe3fdfba8d1e7f
-  - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
-  - enabled: 1
     path: Assets/Scenes/LagosIsland.unity
     guid: 56ca1e29ad5617343926f083f9b061a7
   m_configObjects:

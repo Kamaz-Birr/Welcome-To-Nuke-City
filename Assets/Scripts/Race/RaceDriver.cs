@@ -56,6 +56,8 @@ namespace NukeCity.Race
         [System.NonSerialized] public int resets;
         public readonly List<float> resetAt = new List<float>();   // where, in metres round the lap
         [System.NonSerialized] public float offset;       // where across the road it is aiming now
+        float _blockGap = float.MaxValue;   // bumper gap to the nearest car right in our path, m
+        float _blockClosing;                 // how fast we're closing on it, m/s
         float[] _bend;
         float _stuck;
         float _target;
@@ -132,6 +134,18 @@ namespace NukeCity.Race
             car.brakeInput = err < -0.8f ? Mathf.Clamp01(-err * 0.35f) : 0f;
             car.handbrakeInput = 0f;
             car.reverseInput = 0f;
+            // A slower car right in our path: brake as hard as it takes to not hit
+            // it. The cars differ in pace, launch and braking, so the speed plan
+            // alone can't keep them apart.
+            if (_blockClosing > 0.3f && _blockGap < 30f)
+            {
+                float need = _blockClosing * _blockClosing / (2f * Mathf.Max(_blockGap - 1.5f, 0.3f));
+                if (need > 1.2f)
+                {
+                    car.throttleInput = 0f;
+                    car.brakeInput = Mathf.Max(car.brakeInput, Mathf.Clamp01(need / (car.PeakGrip * 9.81f * 0.9f)));
+                }
+            }
             // lift if the car starts to slide
             Vector3 v = car.Body.linearVelocity;
             Vector3 fwd = car.Body.rotation * Vector3.forward;
@@ -165,12 +179,13 @@ namespace NukeCity.Race
         {
             float v = Mathf.Max(speed, 0f);
             Vector3 fwd = car.Body.rotation * Vector3.forward;
-            Vector3 front = car.Body.position + fwd * (wheelbase * 0.5f);
+            float wb = car.Wheelbase > 0.5f ? car.Wheelbase : wheelbase;   // the car's own
+            Vector3 front = car.Body.position + fwd * (wb * 0.5f);
             int fi = track.Nearest(front, index);
             // where the line is going: curvature a little ahead, for the steering's lag
             float kAhead = _turn[track.WrapIndex(fi + Mathf.RoundToInt(v * 0.15f / track.Step))];
             // left curvature is positive, left steer negative
-            float wheel = -Mathf.Atan(wheelbase * kAhead) - Understeer * v * v * kAhead;
+            float wheel = -Mathf.Atan(wb * kAhead) - Understeer * v * v * kAhead;
             // heading: how far the road turns away from where the car points
             Vector3 t = track.tangents[fi];
             float headErr = Vector2.SignedAngle(new Vector2(fwd.x, fwd.z), new Vector2(t.x, t.z)) * Mathf.Deg2Rad;   // + road is to the left
@@ -205,6 +220,8 @@ namespace NukeCity.Race
             float gap = float.MaxValue, aheadLat = 0f, aheadSpeed = 0f;
             bool alongsideLeft = false, alongsideRight = false;
             float myLat = track.LateralOffset(car.Body.position, index);
+            _blockGap = float.MaxValue;
+            _blockClosing = 0f;
             foreach (Vehicle other in field)
             {
                 if (other == null || other == car)
@@ -214,7 +231,14 @@ namespace NukeCity.Race
                     continue;
                 float along = Vector3.Dot(rel, track.tangents[index]);
                 float lat = track.LateralOffset(other.Body.position, index);
-                if (Mathf.Abs(along) < 4.5f)
+                // bumper to bumper, with each car's own length
+                float bumper = along - 0.5f * (car.Length + other.Length);
+                if (along > 0f && Mathf.Abs(lat - myLat) < 1.9f && bumper < _blockGap)
+                {
+                    _blockGap = bumper;
+                    _blockClosing = speed - other.forwardSpeed;
+                }
+                if (Mathf.Abs(along) < 0.5f * (car.Length + other.Length) + 0.3f)
                 {
                     // alongside: keep a car's width away
                     if (lat < myLat && myLat - lat < 2.4f) alongsideLeft = true;
@@ -245,7 +269,10 @@ namespace NukeCity.Race
                     _target = Mathf.MoveTowards(_target, lane, 0.5f * Time.fixedDeltaTime);
                 return want;
             }
-            bool closing = speed > aheadSpeed + 0.5f || gap < 10f;
+            // the gap bumper to bumper, and the gap worth keeping at this speed
+            float bumperGap = gap - 0.5f * (car.Length + ahead.Length);
+            float keep = 3f + 0.45f * Mathf.Max(speed, 0f);
+            bool closing = speed > aheadSpeed + 0.5f || bumperGap < keep;
             if (!closing)
                 return want;
             // Pass on whichever side leaves more road, if it leaves enough.
@@ -258,11 +285,11 @@ namespace NukeCity.Race
             else
             {
                 // no room to pass: follow at a safe gap
-                float follow = aheadSpeed + Mathf.Clamp((gap - 8f) * 0.4f, -4f, 3f);
+                float follow = aheadSpeed + Mathf.Clamp((bumperGap - keep) * 0.5f, -6f, 3f);
                 return Mathf.Min(want, Mathf.Max(follow, 0f));
             }
             // until the line is clear of it, don't run into the back of it
-            if (Mathf.Abs(offset - aheadLat) < 1.9f && gap < 9f)
+            if (Mathf.Abs(offset - aheadLat) < 1.9f && bumperGap < keep)
                 return Mathf.Min(want, aheadSpeed);
             return want;
         }

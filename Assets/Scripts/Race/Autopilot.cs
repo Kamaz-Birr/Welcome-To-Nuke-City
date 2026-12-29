@@ -91,7 +91,8 @@ namespace NukeCity.Race
             Vector3 target = track.points[track.WrapIndex(index + Mathf.RoundToInt(look / track.Step))];
             Vector3 local = Quaternion.Inverse(car.Body.rotation) * (target - car.Body.position);
             float alpha = Mathf.Atan2(local.x, local.z);
-            float wheel = Mathf.Atan(2f * wheelbase * Mathf.Sin(alpha) / look);
+            float wb = car.Wheelbase > 0.5f ? car.Wheelbase : wheelbase;   // the car's own
+            float wheel = Mathf.Atan(2f * wb * Mathf.Sin(alpha) / look);
             float lockRad = Mathf.Deg2Rad * Mathf.Lerp(car.maxSteerDeg, car.highSpeedSteerDeg, Mathf.Clamp01(Mathf.Abs(speed) / car.steerFalloffSpeed));
             car.steerInput = Mathf.Clamp(wheel / lockRad, -1f, 1f);
             float want = plan[track.WrapIndex(index + Mathf.RoundToInt(Mathf.Max(speed, 0f) * 0.6f / track.Step))];

@@ -1,0 +1,60 @@
+{
+  "id": "IkoyiGT",
+  "model": "Ikoyi GT",
+  "real_car": "LADA 2107",
+  "target": {
+    "length": 4.145,
+    "width": 1.62,
+    "height": 1.44,
+    "wheelbase": 2.424
+  },
+  "delivered": {
+    "length": 4.8,
+    "width": 2.076,
+    "height": 1.519,
+    "wheelbase": 2.984
+  },
+  "scale": {
+    "width": 0.78,
+    "length": 0.864,
+    "height": 0.948,
+    "wheels": 0.864
+  },
+  "result": {
+    "length": 4.145,
+    "width": 1.62,
+    "height": 1.44,
+    "wheelbase": 2.577,
+    "track_front": 1.409,
+    "track_rear": 1.417,
+    "wheel_diameter_front": 0.649,
+    "wheel_diameter_rear": 0.649
+  },
+  "triangles": {
+    "Body": {
+      "delivered": 74174,
+      "game": 74174
+    },
+    "Wheel_FL": {
+      "delivered": 24932,
+      "game": 12000
+    },
+    "Wheel_FR": {
+      "delivered": 24932,
+      "game": 12000
+    },
+    "Wheel_RL": {
+      "delivered": 24932,
+      "game": 12000
+    },
+    "Wheel_RR": {
+      "delivered": 24932,
+      "game": 12000
+    },
+    "Wheel_Well_Liners": {
+      "delivered": 1152,
+      "game": 1152
+    }
+  },
+  "glb_mb": 9.1
+}

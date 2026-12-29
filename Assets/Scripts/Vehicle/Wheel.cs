@@ -21,6 +21,10 @@ namespace NukeCity.Vehicles
         public Quaternion restRotation = Quaternion.identity;
         public Transform visual;
         public Matrix4x4 carToParent = Matrix4x4.identity;  // car space to the visual's parent
+        public Transform caliper;                           // optional: steers and rides, doesn't spin
+        public Matrix4x4 caliperCarToParent = Matrix4x4.identity;
+        public Quaternion caliperRestRotation = Quaternion.identity;
+        public Vector3 caliperOffset;                       // from the wheel centre, car space
 
         // Suspension.
         public float spring = 30000f;

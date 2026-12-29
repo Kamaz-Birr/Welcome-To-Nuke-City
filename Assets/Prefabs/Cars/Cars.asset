@@ -1,0 +1,81 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7ee3d05455d1dd428ca55b3d0729411, type: 3}
+  m_Name: Cars
+  m_EditorClassIdentifier: NukeCity::NukeCity.Vehicles.CarCatalog
+  cars:
+  - id: NukeHatch
+    displayName: Nuke Hatch
+    prefab: {fileID: 6602256711386057842, guid: 412bb56b7c79d734087c8bf23c3da2c2, type: 3}
+    blurb: 'The beginner''s car. Forgiving: it pushes wide when overdriven, and lifting off tucks the nose in.'
+    layout: Front engine, front-wheel drive
+    engine: 2.0 turbo 4-cylinder
+    powerHp: 200
+    weightKg: 1180
+    topSpeedKmh: 245
+    sizedAfter: MINI John Cooper Works GP
+    picture: {fileID: 2800000, guid: 2cdaaf308b97e634baf37b50fd43d521, type: 3}
+  - id: LagoonRay
+    displayName: Lagoon Ray
+    prefab: {fileID: 2135887422933274611, guid: 0f8ec3de794bdd344bbdabd2157c21cb, type: 3}
+    blurb: 'The drift car. A big naturally aspirated V8, narrow tyres and a short wheelbase: it slides early and holds a slide. Highest top speed, but light at the front when flat out.'
+    layout: Front engine, rear-wheel drive
+    engine: 7.0 V8
+    powerHp: 550
+    weightKg: 1500
+    topSpeedKmh: 290
+    sizedAfter: Chevrolet Corvette Sting Ray (C2, 1967)
+    picture: {fileID: 2800000, guid: e4820b54ebcea684485c7230198f22cb, type: 3}
+  - id: HarmattanT2
+    displayName: Harmattan T2
+    prefab: {fileID: 5202980922445052725, guid: 161f354789b723646b0934a0e4d967f6, type: 3}
+    blurb: 'The rocket. A mid-mounted twin-turbo V6 and all-wheel drive: the quickest off the line and out of slow corners, planted and hard to unsettle.'
+    layout: Mid engine, all-wheel drive
+    engine: 3.0 twin-turbo V6
+    powerHp: 400
+    weightKg: 1250
+    topSpeedKmh: 275
+    sizedAfter: "Citro\xEBn SM"
+    picture: {fileID: 2800000, guid: d97572b4f545224438a38d8f528f7f3b, type: 3}
+  - id: IkoyiGT
+    displayName: Ikoyi GT
+    prefab: {fileID: 4460896397413549046, guid: b11c8687c4f5cb948be3d95d7046fb5c, type: 3}
+    blurb: 'The heavyweight. A supercharged V8: instant torque and huge grip, but heavy into corners and long to stop. Rock-steady at top speed.'
+    layout: Front engine, rear-wheel drive
+    engine: 5.0 supercharged V8
+    powerHp: 430
+    weightKg: 1700
+    topSpeedKmh: 285
+    sizedAfter: LADA 2107
+    picture: {fileID: 2800000, guid: 13e93c4d939bdd14887b045eae58fdd6, type: 3}
+  - id: SurulereTurbo
+    displayName: Surulere Turbo
+    prefab: {fileID: 8515703496849987064, guid: 784da72221e9d264c9ddd22b6077f333, type: 3}
+    blurb: The rough-road car. Soft, long-travel suspension shrugs off bumps and kerbs; one big turbo means a lag, then a surge. Pushes wide into corners.
+    layout: Front engine, all-wheel drive
+    engine: 2.0 turbo 4-cylinder
+    powerHp: 390
+    weightKg: 1390
+    topSpeedKmh: 290
+    sizedAfter: Plymouth Barracuda (1970)
+    picture: {fileID: 2800000, guid: ce34ca2e1d08c0942b4d63582eab01bf, type: 3}
+  - id: OkadaR9
+    displayName: Okada R9
+    prefab: {fileID: 1253662808582318632, guid: fab5ce8b66808784199a4367f26d46f5, type: 3}
+    blurb: 'The scalpel. A featherweight with a 9,400 rpm V6 and all-wheel drive: it lives above 6,500 rpm, brakes latest, and wins on fast, flowing streets.'
+    layout: Front-mid engine, all-wheel drive
+    engine: 3.0 V6, 9,400 rpm
+    powerHp: 380
+    weightKg: 1050
+    topSpeedKmh: 275
+    sizedAfter: Aston Martin Vantage (2018)
+    picture: {fileID: 2800000, guid: bb87fe3e54efc4341941e5e359d21045, type: 3}
